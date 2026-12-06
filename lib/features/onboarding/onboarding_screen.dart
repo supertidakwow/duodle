@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../app/notebook.dart';
 import '../../app/paper_widgets.dart';
-import '../../app/postcard.dart';
 import '../../app/journal_privacy.dart';
 
 class OnboardingScreen extends StatelessWidget {
@@ -11,65 +11,63 @@ class OnboardingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
-      child: PageBody([
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'duodle.',
-              style: script.copyWith(fontSize: 38, fontWeight: FontWeight.bold),
-            ),
-            IconButton(
-              tooltip: 'Privasi',
-              icon: const Icon(Icons.lock_outline_rounded),
-              onPressed: () => open(context, const Privacy()),
-            ),
-          ],
-        ),
-        const Divider(),
-        const SizedBox(height: 24),
-        Align(
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).height < 650 ? 220 : 360,
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+              child: Column(
+                children: [
+                  SizedBox(height: box.maxHeight * 0.09),
+                  const Notebook(),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Satu ruang kecil,\ndua orang di dalamnya.',
+                    textAlign: TextAlign.center,
+                    style: script.copyWith(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Surat, mood, dan coretan kalian — hanya untuk berdua. Tanpa algoritma, tanpa skor hubungan.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(height: 1.7, color: muted, fontSize: 14),
+                  ),
+                  const SizedBox(height: 24),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.circle, size: 7, color: clay),
+                      SizedBox(width: 6),
+                      Icon(Icons.circle, size: 7, color: line),
+                    ],
+                  ),
+                  SizedBox(height: box.maxHeight * 0.10),
+                  FilledButton(
+                    onPressed: () => context.push('/register'),
+                    child: const Text('Mulai'),
+                  ),
+                  TextButton(
+                    onPressed: () => context.push('/login'),
+                    child: const Text('Sudah punya akun? Masuk'),
+                  ),
+                  TextButton(
+                    onPressed: () => open(context, const Privacy()),
+                    child: const Text('Privasi & data kalian'),
+                  ),
+                  TextButton(
+                    onPressed: () => context.push('/contoh'),
+                    child: const Text('Jelajahi jurnal contoh'),
+                  ),
+                ],
+              ),
             ),
-            child: const Postcard(),
           ),
         ),
-        gap,
-        Text(
-          'A little world,',
-          style: script.copyWith(fontSize: 58, fontWeight: FontWeight.w600),
-        ),
-        Text(
-          'drawn by two.',
-          style: script.copyWith(
-            fontSize: 58,
-            color: clay,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        gap,
-        const Text(
-          'Ruang kecil untuk menyimpan surat, suasana hati, dan kenangan kalian berdua.',
-          style: TextStyle(fontSize: 17, height: 1.5),
-        ),
-        const SizedBox(height: 24),
-        FilledButton(
-          onPressed: () => context.push('/register'),
-          child: const Text('Mulai'),
-        ),
-        TextButton(
-          onPressed: () => context.push('/login'),
-          child: const Text('Sudah punya akun? Masuk'),
-        ),
-        const Divider(),
-        Entry(
-          Icons.auto_stories_outlined,
-          'Jelajahi jurnal contoh',
-          () => context.push('/contoh'),
-        ),
-      ], eager: true),
+      ),
     ),
   );
 }

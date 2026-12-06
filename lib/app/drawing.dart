@@ -63,14 +63,14 @@ class DoodleGallery extends StatefulWidget {
 class _GalleryState extends State<DoodleGallery> {
   @override
   Widget build(BuildContext context) => PageBody([
-    const Heading('Buku coretan'),
+    const Heading('Coretan'),
     gap,
     Paper(
       Column(
         children: [
           const Icon(Icons.gesture_rounded, size: 60, color: clay),
           smallGap,
-          Text('Satu garis dulu.', style: script.copyWith(fontSize: 34)),
+          Text('Coretan kecil untukmu.', style: script.copyWith(fontSize: 28)),
           gap,
           FilledButton.icon(
             onPressed: () async {

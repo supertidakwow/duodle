@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_spacing.dart';
@@ -17,50 +18,57 @@ class HomeShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionProvider);
-
-    final destinations = <Widget>[
-      const NavigationDestination(
-        icon: Icon(Icons.home_outlined),
-        selectedIcon: Icon(Icons.home_rounded),
-        label: 'Home',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.favorite_outline),
-        selectedIcon: Icon(Icons.favorite_rounded),
-        label: 'Us',
-      ),
+    const paths = ['/home', '/memories', '/doodle', '/letters', '/us'];
+    const labels = ['Beranda', 'Kenangan', 'Coretan', 'Surat', 'Kita'];
+    const icons = [
+      Icons.home_outlined,
+      Icons.photo_library_outlined,
+      Icons.draw_outlined,
+      Icons.mail_outline,
+      Icons.people_outline,
     ];
-
-    var index = 0;
-    if (location.startsWith('/us')) index = 1;
-
+    final index = paths.indexWhere((path) => location.startsWith(path));
     return Scaffold(
       body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) {
-          switch (i) {
-            case 0:
-              context.go('/home');
-            case 1:
-              context.go('/us');
-          }
-        },
-        destinations: destinations,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.outlineDecorative),
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: NavigationBar(
+              height: 72,
+              backgroundColor: Colors.transparent,
+              selectedIndex: index < 0 ? 0 : index,
+              onDestinationSelected: (i) => context.go(paths[i]),
+              destinations: [
+                for (var i = 0; i < paths.length; i++)
+                  NavigationDestination(
+                    icon: i == 2
+                        ? Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.draw_outlined,
+                              color: Colors.white,
+                              size: 21,
+                            ),
+                          )
+                        : Icon(icons[i]),
+                    label: labels[i],
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
-      // Session is guaranteed by the router redirect; this guard is for
-      // safety after unpair.
-      extendBody: false,
-      floatingActionButton: session.isPaired && location.startsWith('/home')
-          ? FloatingActionButton(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              tooltip: 'Tulis surat',
-              onPressed: () => context.push('/letters/compose'),
-              child: const Icon(Icons.edit_note_rounded),
-            )
-          : null,
     );
   }
 }
@@ -71,9 +79,7 @@ class OfflineBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final offline = ref.watch(
-      sessionProvider.select((s) => s.offline),
-    );
+    final offline = ref.watch(sessionProvider.select((s) => s.offline));
     if (!offline) return const SizedBox.shrink();
     return Material(
       color: AppColors.surfaceSecondary,
@@ -86,8 +92,11 @@ class OfflineBanner extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.wifi_off_outlined,
-                  size: 16, color: AppColors.warning),
+              const Icon(
+                Icons.wifi_off_outlined,
+                size: 16,
+                color: AppColors.warning,
+              ),
               const SizedBox(width: AppSpacing.s),
               Expanded(
                 child: Text(

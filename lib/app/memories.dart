@@ -32,20 +32,36 @@ class _MemoriesState extends State<Memories> {
 
   @override
   Widget build(BuildContext context) => PageBody([
-    const Heading('Kenangan kita'),
+    Row(
+      children: [
+        const Expanded(child: Heading('Kenangan')),
+        IconButton.filled(
+          tooltip: 'Tambah kenangan',
+          onPressed: add,
+          icon: const Icon(Icons.add),
+        ),
+      ],
+    ),
+    Text(
+      '${widget.album.memories.length} foto · ${widget.album.plans.length} rencana',
+      style: const TextStyle(color: muted),
+    ),
     gap,
-    Entry(
-      Icons.event_outlined,
-      'Kalender bersama',
-      () => open(context, CalendarPage(widget.album)),
+    Wrap(
+      spacing: 8,
+      children: [
+        const ChoiceChip(label: Text('Timeline'), selected: true),
+        ActionChip(
+          label: const Text('Kalender'),
+          onPressed: () => open(context, CalendarPage(widget.album)),
+        ),
+        ActionChip(
+          label: const Text('Bucket list'),
+          onPressed: () => open(context, Plans(widget.album)),
+        ),
+      ],
     ),
-    Entry(
-      Icons.checklist,
-      'Daftar impian',
-      () => open(context, Plans(widget.album)),
-    ),
-    const Divider(),
-    const Section('Album foto'),
+    gap,
     if (widget.album.memories.isEmpty)
       const Paper(
         Column(
@@ -141,9 +157,26 @@ class _AddMemoryState extends State<AddMemory> {
       Column(
         children: [
           if (bytes != null)
-            Image.memory(bytes!, height: 180)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(
+                bytes!,
+                height: 300,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            )
           else
-            const Icon(Icons.photo_outlined, size: 56),
+            const SizedBox(
+              height: 240,
+              child: Center(
+                child: Icon(
+                  Icons.add_photo_alternate_outlined,
+                  size: 56,
+                  color: muted,
+                ),
+              ),
+            ),
           gap,
           OutlinedButton(
             onPressed: picking ? null : pick,
@@ -157,7 +190,11 @@ class _AddMemoryState extends State<AddMemory> {
     TextField(
       onChanged: (v) => caption = v,
       maxLength: 280,
-      decoration: const InputDecoration(labelText: 'Cerita di balik foto'),
+      decoration: const InputDecoration(labelText: 'Caption'),
+    ),
+    const Text(
+      'Foto dipilih lewat Android Photo Picker. Duodle tidak mengakses seluruh galeri kalian.',
+      style: TextStyle(fontSize: 12, color: muted, height: 1.6),
     ),
     gap,
     FilledButton(
@@ -168,7 +205,7 @@ class _AddMemoryState extends State<AddMemory> {
               caption: caption.trim(),
               date: DateTime.now(),
             )),
-      child: const Text('Simpan di album contoh'),
+      child: const Text('Simpan kenangan'),
     ),
   ]);
 }
@@ -186,11 +223,21 @@ class _CalendarState extends State<CalendarPage> {
   Widget build(BuildContext context) {
     final events = widget.album.events[day] ?? [];
     return PaperPage('Kalender bersama', [
-      CalendarDatePicker(
-        initialDate: day,
-        firstDate: DateTime(1900),
-        lastDate: DateTime(2100),
-        onDateChanged: (d) => setState(() => day = DateUtils.dateOnly(d)),
+      Paper(
+        CalendarDatePicker(
+          initialDate: day,
+          firstDate: DateTime(1900),
+          lastDate: DateTime(2100),
+          onDateChanged: (d) => setState(() => day = DateUtils.dateOnly(d)),
+        ),
+      ),
+      gap,
+      Wrap(
+        spacing: 16,
+        children: const [
+          Text('● Agenda', style: TextStyle(color: clay, fontSize: 12)),
+          Text('◇ Hari pilihan', style: TextStyle(color: muted, fontSize: 12)),
+        ],
       ),
       Section(dateLabel(day)),
       if (events.isEmpty) const Text('Belum ada agenda.'),
@@ -229,51 +276,73 @@ class _PlansState extends State<Plans> {
   @override
   Widget build(BuildContext context) {
     final plans = widget.album.plans;
-    return PaperPage('Daftar impian', [
+    final complete = plans.where((p) => p.$2).length;
+    return PaperPage('Bucket list', [
+      Text(
+        '$complete dari ${plans.length} selesai',
+        style: const TextStyle(color: muted, fontSize: 12),
+      ),
+      smallGap,
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: LinearProgressIndicator(
+          value: plans.isEmpty ? 0 : complete / plans.length,
+          minHeight: 6,
+          backgroundColor: line,
+        ),
+      ),
+      gap,
+
       if (plans.isEmpty)
         const Paper(
           Text('Apa yang ingin kalian lakukan bersama?'),
           color: sage,
         ),
       for (var i = 0; i < plans.length; i++)
-        Row(
-          children: [
-            Expanded(
-              child: CheckboxListTile(
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                title: Text(plans[i].$1),
-                value: plans[i].$2,
-                onChanged: (v) =>
-                    setState(() => plans[i] = (plans[i].$1, v ?? false)),
-              ),
-            ),
-            PopupMenuButton<String>(
-              onSelected: (action) async {
-                if (action == 'edit') {
-                  final v = await editText(
-                    context,
-                    'Edit impian',
-                    initial: plans[i].$1,
-                  );
-                  if (mounted && v != null) {
-                    setState(() => plans[i] = (v, plans[i].$2));
-                  }
-                } else if (await confirm(
-                      context,
-                      'Hapus impian?',
-                      plans[i].$1,
-                    ) &&
-                    mounted) {
-                  setState(() => plans.removeAt(i));
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Hapus')),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Paper(
+            Row(
+              children: [
+                Expanded(
+                  child: CheckboxListTile(
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(plans[i].$1),
+                    value: plans[i].$2,
+                    onChanged: (v) =>
+                        setState(() => plans[i] = (plans[i].$1, v ?? false)),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  onSelected: (action) async {
+                    if (action == 'edit') {
+                      final v = await editText(
+                        context,
+                        'Edit impian',
+                        initial: plans[i].$1,
+                      );
+                      if (mounted && v != null) {
+                        setState(() => plans[i] = (v, plans[i].$2));
+                      }
+                    } else if (await confirm(
+                          context,
+                          'Hapus impian?',
+                          plans[i].$1,
+                        ) &&
+                        mounted) {
+                      setState(() => plans.removeAt(i));
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                  ],
+                ),
               ],
             ),
-          ],
+            color: plans[i].$2 ? const Color(0xfff4e6d3) : sheet,
+          ),
         ),
       gap,
       FilledButton.icon(

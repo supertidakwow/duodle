@@ -39,6 +39,12 @@ ThemeData buildAppTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Caveat',
+        fontSize: 28,
+        fontWeight: FontWeight.w600,
+        color: AppColors.ink,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.surface,
@@ -67,9 +73,7 @@ ThemeData buildAppTheme() {
         foregroundColor: AppColors.onPrimary,
         minimumSize: const Size(0, AppSpacing.minTouchTarget),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         textStyle: const TextStyle(
           fontFamily: 'DM Sans',
           fontWeight: FontWeight.w700,
@@ -83,9 +87,7 @@ ThemeData buildAppTheme() {
         side: const BorderSide(color: AppColors.primary, width: 1.5),
         minimumSize: const Size(0, AppSpacing.minTouchTarget),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         textStyle: const TextStyle(
           fontFamily: 'DM Sans',
           fontWeight: FontWeight.w700,
@@ -113,19 +115,19 @@ ThemeData buildAppTheme() {
         vertical: AppSpacing.m,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.outlineDecorative),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.outlineDecorative),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.error),
       ),
     ),

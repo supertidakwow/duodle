@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_spacing.dart';
@@ -39,7 +40,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).login(
+      await ref
+          .read(sessionProvider.notifier)
+          .login(
             email: _emailController.text,
             password: _passwordController.text,
           );
@@ -54,14 +57,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   String _message(Object e) {
     final s = e.toString();
-    if (s.contains('INVALID_CREDENTIALS')) return 'Email atau kata sandi salah.';
+    if (s.contains('INVALID_CREDENTIALS')) {
+      return 'Email atau kata sandi salah.';
+    }
     return 'Terjadi kesalahan. Coba lagi.';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Masuk')),
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.pageMargin),
@@ -70,19 +75,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Selamat datang kembali', style: AppTypography.h1(context)),
+                SizedBox(height: MediaQuery.sizeOf(context).height * 0.06),
+                Text('Masuk', style: AppTypography.h1(context)),
                 const SizedBox(height: AppSpacing.xxl),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Email'),
                   autofillHints: const [AutofillHints.email],
                   validator: (v) {
                     final value = v?.trim() ?? '';
                     if (value.isEmpty) return 'Email wajib diisi.';
-                    if (!value.contains('@')) return 'Format email tidak valid.';
+                    if (!value.contains('@')) {
+                      return 'Format email tidak valid.';
+                    }
                     return null;
                   },
                 ),
@@ -99,20 +105,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             : Icons.visibility_off_outlined,
                       ),
                       // Platform-familiar icon action with semantic label.
-                      tooltip: _obscure ? 'Tampilkan sandi' : 'Sembunyikan sandi',
+                      tooltip: _obscure
+                          ? 'Tampilkan sandi'
+                          : 'Sembunyikan sandi',
                       onPressed: () => setState(() => _obscure = !_obscure),
                     ),
                   ),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Kata sandi wajib diisi.' : null,
+                  validator: (v) => (v == null || v.isEmpty)
+                      ? 'Kata sandi wajib diisi.'
+                      : null,
                   onFieldSubmitted: (_) => _submit(),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: AppSpacing.m),
-                  Text(
-                    _error!,
-                    style: const TextStyle(color: AppColors.error),
-                  ),
+                  Text(_error!, style: const TextStyle(color: AppColors.error)),
                 ],
                 const SizedBox(height: AppSpacing.l),
                 DoodleButton(
@@ -128,7 +134,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 const SizedBox(height: AppSpacing.l),
                 DoodleButton(
-                  label: 'Belum punya akun? Daftar',
+                  label: 'Buat akun baru',
                   variant: DoodleButtonVariant.secondary,
                   onPressed: () => context.push('/register'),
                 ),
@@ -164,8 +170,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Navigator.of(dialogContext).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content:
-                        Text('Jika email terdaftar, tautan reset akan dikirim.'),
+                    content: Text(
+                      'Jika email terdaftar, tautan reset akan dikirim.',
+                    ),
                   ),
                 );
               }
@@ -209,7 +216,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).register(
+      await ref
+          .read(sessionProvider.notifier)
+          .register(
             email: _emailController.text,
             password: _passwordController.text,
             displayName: _nameController.text,
@@ -228,7 +237,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Daftar')),
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.pageMargin),
@@ -237,7 +246,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Buat akunmu', style: AppTypography.h1(context)),
+                const SizedBox(height: 24),
+                Text('Buat akun baru', style: AppTypography.h1(context)),
                 const SizedBox(height: AppSpacing.xxl),
                 TextFormField(
                   controller: _nameController,
@@ -250,13 +260,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Email'),
                   validator: (v) {
                     final value = v?.trim() ?? '';
                     if (value.isEmpty) return 'Email wajib diisi.';
-                    if (!value.contains('@')) return 'Format email tidak valid.';
+                    if (!value.contains('@')) {
+                      return 'Format email tidak valid.';
+                    }
                     return null;
                   },
                 ),
@@ -273,7 +283,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ? Icons.visibility_outlined
                             : Icons.visibility_off_outlined,
                       ),
-                      tooltip: _obscure ? 'Tampilkan sandi' : 'Sembunyikan sandi',
+                      tooltip: _obscure
+                          ? 'Tampilkan sandi'
+                          : 'Sembunyikan sandi',
                       onPressed: () => setState(() => _obscure = !_obscure),
                     ),
                   ),

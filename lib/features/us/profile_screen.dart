@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/widgets/doodle_button.dart';
+import '../../shared/widgets/stationery.dart';
+import '../../shared/widgets/paper_card.dart';
 
 /// DS-17 Profile: edit own display name; partner data is read-only.
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -21,8 +24,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _nameController =
-        TextEditingController(text: ref.read(sessionProvider).user?.displayName);
+    _nameController = TextEditingController(
+      text: ref.read(sessionProvider).user?.displayName,
+    );
   }
 
   @override
@@ -39,10 +43,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // in the real backend.
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (mounted) {
-      ref.read(sessionProvider.notifier);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profil tersimpan.')),
-      );
+      ref.read(sessionProvider.notifier).updateDisplayName(name);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Profil tersimpan.')));
       context.go('/us');
     }
   }
@@ -56,8 +59,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.pageMargin),
           children: [
-            Text('Akunmu', style: AppTypography.h1(context)),
-            const SizedBox(height: AppSpacing.xxl),
+            PaperCard(
+              child: ProfileMedallion(
+                name: session.user?.displayName ?? 'Kamu',
+              ),
+            ),
+            const StationeryLabel('Akun'),
+
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(labelText: 'Nama tampilan'),
@@ -74,15 +82,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               enabled: false,
               decoration: const InputDecoration(
                 labelText: 'Nama pasangan',
-                helperText: 'Hanya pasangan yang bisa mengubah namanya sendiri.',
+                helperText:
+                    'Hanya pasangan yang bisa mengubah namanya sendiri.',
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
             DoodleButton(
-              label: 'Simpan',
+              label: 'Simpan perubahan',
               expanded: true,
               loading: _busy,
               onPressed: _busy ? null : _save,
+            ),
+            const SizedBox(height: 24),
+            OutlinedButton(
+              onPressed: () async {
+                await ref.read(sessionProvider.notifier).logout();
+                if (context.mounted) context.go('/onboarding');
+              },
+              child: const Text('Keluar dari akun'),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Duodle · dibuat untuk dua orang',
+              textAlign: TextAlign.center,
+              style: AppTypography.caption(context),
             ),
           ],
         ),

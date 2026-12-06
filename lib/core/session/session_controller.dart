@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../data/mock_backend.dart';
 import '../data/models.dart';
 
@@ -25,16 +26,16 @@ class SessionState {
     Couple? couple,
     SessionPhase? phase,
     bool? offline,
-  }) =>
-      SessionState(
-        user: user ?? this.user,
-        couple: couple ?? this.couple,
-        phase: phase ?? this.phase,
-        offline: offline ?? this.offline,
-      );
+  }) => SessionState(
+    user: user ?? this.user,
+    couple: couple ?? this.couple,
+    phase: phase ?? this.phase,
+    offline: offline ?? this.offline,
+  );
 
   /// Clears session AND cached private data (SEC-07 / FR-01).
-  SessionState cleared() => const SessionState(phase: SessionPhase.unauthenticated);
+  SessionState cleared() =>
+      const SessionState(phase: SessionPhase.unauthenticated);
 }
 
 class SessionController extends StateNotifier<SessionState> {
@@ -87,6 +88,14 @@ class SessionController extends StateNotifier<SessionState> {
     state = state.copyWith(couple: updated);
   }
 
+  void updateDisplayName(String name) {
+    final user = state.user;
+    if (user == null || name.trim().isEmpty) return;
+    final updated = user.copyWith(displayName: name.trim());
+    _backend.updateProfile(updated);
+    state = state.copyWith(user: updated);
+  }
+
   Future<void> setOffline(bool offline) async {
     state = state.copyWith(offline: offline);
   }
@@ -112,7 +121,8 @@ class SessionController extends StateNotifier<SessionState> {
 
 final backendProvider = Provider<MockBackend>((ref) => MockBackend());
 
-final sessionProvider =
-    StateNotifierProvider<SessionController, SessionState>((ref) {
+final sessionProvider = StateNotifierProvider<SessionController, SessionState>((
+  ref,
+) {
   return SessionController(ref.read(backendProvider));
 });

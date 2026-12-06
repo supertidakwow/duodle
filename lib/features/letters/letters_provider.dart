@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/data/mock_backend.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
@@ -33,7 +34,9 @@ class LettersNotifier extends StateNotifier<List<Letter>> {
     final operationUuid =
         'op-${DateTime.now().microsecondsSinceEpoch}-${body.hashCode}';
     try {
-      await _ref.read(backendProvider).sendLetter(
+      await _ref
+          .read(backendProvider)
+          .sendLetter(
             sender: user,
             couple: couple,
             body: body,
@@ -55,7 +58,9 @@ class LettersNotifier extends StateNotifier<List<Letter>> {
   Future<void> delete(String letterId) async {
     final user = _ref.read(sessionProvider).user;
     if (user == null) return;
-    await _ref.read(backendProvider).deleteLetter(user: user, letterId: letterId);
+    await _ref
+        .read(backendProvider)
+        .deleteLetter(user: user, letterId: letterId);
     _refresh();
   }
 
@@ -71,7 +76,8 @@ class SendResult {
   final String? message;
 }
 
-final lettersProvider =
-    StateNotifierProvider<LettersNotifier, List<Letter>>((ref) {
+final lettersProvider = StateNotifierProvider<LettersNotifier, List<Letter>>((
+  ref,
+) {
   return LettersNotifier(ref);
 });
