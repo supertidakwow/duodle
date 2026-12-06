@@ -80,10 +80,10 @@ class _PostcardPainter extends CustomPainter {
       );
     }
     c.restore();
-    rect(31, 43, 167, 119, const Color(0xffe9ddbb));
+    rect(31, 43, 167, 119, DuodleTheme.postcardInner1);
     c.save();
     c.clipRect(const Rect.fromLTWH(36, 48, 157, 109));
-    rect(36, 48, 157, 109, const Color(0xffecd2ac));
+    rect(36, 48, 157, 109, DuodleTheme.postcardInner2);
     circle(145, 75, 16, honey);
     shape(
       Path()
@@ -103,7 +103,7 @@ class _PostcardPainter extends CustomPainter {
         ..lineTo(205, 163)
         ..lineTo(29, 163)
         ..close(),
-      const Color(0xff829174),
+      DuodleTheme.sageDark,
     );
     shape(
       Path()
@@ -112,7 +112,7 @@ class _PostcardPainter extends CustomPainter {
         ..quadraticBezierTo(161, 155, 203, 134)
         ..lineTo(203, 165)
         ..close(),
-      const Color(0xff596f5a),
+      DuodleTheme.forestDark,
     );
     rect(78, 104, 22, 17, sheet);
     shape(

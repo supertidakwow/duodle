@@ -77,15 +77,15 @@ MVP menggunakan warm light theme. Dark mode menjadi backlog; jangan sekadar mela
 
 Font diusulkan dibundel lokal dan diverifikasi lisensinya sebelum distribusi. Maksimal dua font family utama.
 
-| Style | Font usulan | Ukuran dasar / line height | Penggunaan |
-|---|---|---|---|
-| Display | Patrick Hand | 36 / 44 sp | Anniversary, judul emosional |
-| Heading 1 | Patrick Hand | 30 / 38 sp | Judul halaman |
-| Heading 2 | Nunito Bold | 22 / 28 sp | Judul section |
-| Title | Nunito SemiBold | 18 / 24 sp | Judul item dan kartu |
-| Body | Nunito Regular | 16 / 24 sp | Isi surat dan deskripsi |
-| Button | Nunito Bold | 16 / 22 sp | CTA dan form |
-| Caption | Nunito SemiBold | 12–13 / 18 sp | Tanggal dan metadata |
+| Style | Font usulan    | Ukuran dasar / line height | Penggunaan |
+|---|----------------|----------------------------|---|
+| Display | Gochi Hand     | 36 / 46 sp                 | Anniversary, judul emosional |
+| Heading 1 | Gochi Hand     | 30 / 38 sp                 | Judul halaman |
+| Heading 2 | Gaegu Bold     | 22 / 28 sp                 | Judul section |
+| Title | Gaegu SemiBold | 18 / 24 sp                 | Judul item dan kartu |
+| Body | Gaegu Regular  | 16 / 24 sp                 | Isi surat dan deskripsi |
+| Button | Gaegu Bold     | 16 / 22 sp                 | CTA dan form |
+| Caption | Gaegu SemiBold | 12–13 / 18 sp              | Tanggal dan metadata |
 
 Tulisan tangan hanya untuk judul pendek atau aksen; jangan gunakan pada semua body, input, error, kode pairing atau informasi keamanan. Kode pairing memakai karakter yang mudah dibedakan; angka counter gunakan digit terbaca. Semua ukuran mengikuti text scaling sistem, bukan dikunci pada tinggi tetap.
 

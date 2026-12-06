@@ -2,8 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme/app_theme.dart';
 
-const gap = SizedBox(height: 16);
-const smallGap = SizedBox(height: 8);
+export 'theme/app_theme.dart' show gap, smallGap;
 
 class Heading extends StatelessWidget {
   final String text;

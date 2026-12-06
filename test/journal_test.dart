@@ -13,7 +13,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.runAsync(() async {
-        for (final e in {'Caveat': 'Caveat', 'DM Sans': 'DMSans'}.entries) {
+        for (final e in {'Gaegu': 'Gaegu-Regular', 'GochiHand': 'GochiHand-Regular'}.entries) {
           await (FontLoader(
             e.key,
           )..addFont(rootBundle.load('assets/fonts/${e.value}.ttf'))).load();

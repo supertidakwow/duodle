@@ -27,9 +27,13 @@ flutter:
   uses-material-design: true
 
   fonts:
-    - family: Caveat
+    - family: Gaegu
       fonts:
-        - asset: assets/fonts/Caveat.ttf
-    - family: DM Sans
+        - asset: assets/fonts/Gaegu-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Gaegu-Bold.ttf
+          weight: 700
+    - family: GochiHand
       fonts:
-        - asset: assets/fonts/DMSans.ttf
+        - asset: assets/fonts/GochiHand-Regular.ttf
+          weight: 400

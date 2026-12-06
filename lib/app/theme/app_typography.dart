@@ -6,8 +6,8 @@ import 'app_colors.dart';
 /// Handwritten font only for short titles/accents — never body, input,
 /// error, pairing codes or security information.
 abstract final class AppTypography {
-  static const String display = 'Caveat';
-  static const String body = 'DM Sans';
+  static const String display = 'Gaegu';
+  static const String body = 'GochiHand';
 
   /// Anniversary, emotional headlines — 36/44
   static TextStyle display1(BuildContext context) => TextStyle(

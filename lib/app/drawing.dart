@@ -17,9 +17,9 @@ class Drawing {
   Drawing(this.lines) : date = DateTime.now();
 }
 
-class _Sketch extends CustomPainter {
+class SketchPainter extends CustomPainter {
   final List<Stroke> lines;
-  _Sketch(this.lines);
+  SketchPainter(this.lines);
   @override
   void paint(Canvas c, Size size) {
     c.clipRect(Offset.zero & size);
@@ -50,7 +50,7 @@ class _Sketch extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Sketch old) => true;
+  bool shouldRepaint(SketchPainter old) => true;
 }
 
 class DoodleGallery extends StatefulWidget {
@@ -84,7 +84,7 @@ class _GalleryState extends State<DoodleGallery> {
           ),
         ],
       ),
-      color: const Color(0xfff3dfb7),
+      color: DuodleTheme.butterCard,
     ),
     const Section('Galeri doodle'),
     if (widget.drawings.isEmpty)
@@ -97,7 +97,7 @@ class _GalleryState extends State<DoodleGallery> {
           PaperPage('Coretanmu', [
             AspectRatio(
               aspectRatio: 1,
-              child: CustomPaint(painter: _Sketch(d.lines)),
+              child: CustomPaint(painter: SketchPainter(d.lines)),
             ),
             gap,
             Text(dateLabel(d.date)),
@@ -108,7 +108,7 @@ class _GalleryState extends State<DoodleGallery> {
             children: [
               SizedBox.square(
                 dimension: 140,
-                child: CustomPaint(painter: _Sketch(d.lines)),
+                child: CustomPaint(painter: SketchPainter(d.lines)),
               ),
               Text(dateLabel(d.date)),
             ],
@@ -188,7 +188,7 @@ class _CanvasState extends State<CanvasPage> {
                   onPointerCancel: (e) {
                     if (pointer == e.pointer) pointer = null;
                   },
-                  child: CustomPaint(painter: _Sketch(lines)),
+                  child: CustomPaint(painter: SketchPainter(lines)),
                 ),
               ),
             ),
@@ -202,8 +202,8 @@ class _CanvasState extends State<CanvasPage> {
           for (final entry in const {
             'Tinta': ink,
             'Tanah liat': clay,
-            'Daun': Color(0xff647354),
-            'Madu': Color(0xffad741e),
+            'Daun': DuodleTheme.leafDark,
+            'Madu': DuodleTheme.honeyDark,
           }.entries)
             IconButton(
               tooltip: entry.key,

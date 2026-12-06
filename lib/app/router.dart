@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'journal.dart';
 import '../core/session/session_controller.dart';
 import '../features/auth/auth_screens.dart';
+import '../features/doodle/doodle_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/memories/memories_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/letters/letters_screens.dart';
 import '../features/onboarding/onboarding_screen.dart';
@@ -78,6 +80,14 @@ GoRouter buildRouter(Ref ref) {
           GoRoute(
             path: '/home',
             builder: (context, state) => const HomeScreen(),
+          ),
+          GoRoute(
+            path: '/memories',
+            builder: (context, state) => const MemoriesScreen(),
+          ),
+          GoRoute(
+            path: '/doodle',
+            builder: (context, state) => const DoodleScreen(),
           ),
           GoRoute(
             path: '/us',

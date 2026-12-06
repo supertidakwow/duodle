@@ -119,7 +119,7 @@ class _JournalState extends State<Journal> {
                 Text('Sejak ${dateLabel(start)}'),
               ],
             ),
-            color: const Color(0xfff1e5ce),
+            color: DuodleTheme.creamCard,
           ),
           const Section('Suasana hari ini'),
           Paper(

@@ -177,6 +177,43 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.l),
             DoodleShortcutCard(onTap: () => context.push('/mood')),
+            const SizedBox(height: AppSpacing.m),
+            PaperCard(
+              onTap: () => context.go('/memories'),
+              child: Row(
+                children: [
+                  const Icon(Icons.photo_library_outlined,
+                      color: AppColors.olive, size: 36),
+                  const SizedBox(width: AppSpacing.l),
+                  Expanded(
+                    child: Text(
+                      'Kenangan kalian',
+                      style: AppTypography.bodyText(context),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: AppColors.inkMuted),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.m),
+            PaperCard(
+              onTap: () => context.go('/doodle'),
+              child: Row(
+                children: [
+                  const Icon(Icons.draw_outlined, color: AppColors.honey, size: 36),
+                  const SizedBox(width: AppSpacing.l),
+                  Expanded(
+                    child: Text(
+                      'Buku coretan',
+                      style: AppTypography.bodyText(context),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: AppColors.inkMuted),
+                ],
+              ),
+            ),
           ],
         ),
       ),

@@ -55,7 +55,7 @@ class _MemoriesState extends State<Memories> {
             Text('Belum ada foto di album ini.'),
           ],
         ),
-        color: Color(0xffe2e5d2),
+        color: DuodleTheme.oliveCard,
       ),
     gap,
     FilledButton.icon(
