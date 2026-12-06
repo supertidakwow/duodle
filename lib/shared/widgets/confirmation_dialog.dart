@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../app/theme/app_spacing.dart';
 import 'doodle_button.dart';
 
@@ -62,7 +63,10 @@ class ConfirmationDialog extends StatelessWidget {
         ),
       ],
       actionsPadding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl, AppSpacing.s, AppSpacing.xl, AppSpacing.l,
+        AppSpacing.xl,
+        AppSpacing.s,
+        AppSpacing.xl,
+        AppSpacing.l,
       ),
     );
   }

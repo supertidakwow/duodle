@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
 
@@ -25,12 +26,9 @@ class MoodsNotifier extends StateNotifier<List<MoodEntry>> {
     final user = session.user;
     final couple = session.couple;
     if (user == null || couple == null) return;
-    await _ref.read(backendProvider).upsertMood(
-          author: user,
-          couple: couple,
-          mood: mood,
-          note: note,
-        );
+    await _ref
+        .read(backendProvider)
+        .upsertMood(author: user, couple: couple, mood: mood, note: note);
     _refresh();
   }
 
@@ -44,7 +42,8 @@ class MoodsNotifier extends StateNotifier<List<MoodEntry>> {
   }
 }
 
-final moodsProvider =
-    StateNotifierProvider<MoodsNotifier, List<MoodEntry>>((ref) {
+final moodsProvider = StateNotifierProvider<MoodsNotifier, List<MoodEntry>>((
+  ref,
+) {
   return MoodsNotifier(ref);
 });

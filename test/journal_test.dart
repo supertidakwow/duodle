@@ -44,14 +44,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await tap('Doodle');
+      await tap('Coretan');
       await tap('Mulai menggambar');
       await tester.dragFrom(const Offset(70, 240), const Offset(80, 50));
       await tester.pumpAndSettle();
       await tap('Simpan coretan');
       expect(find.text('Galeri doodle'), findsOneWidget);
       await tap('Kenangan');
-      await tap('Daftar impian');
+      await tap('Bucket list');
       await tap('Tambah impian');
       await tester.enterText(find.byType(EditableText), 'Jalan pagi');
       await tester.pump();

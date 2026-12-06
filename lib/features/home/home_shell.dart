@@ -1,12 +1,15 @@
-import 'package:flutter/material.dart';
-import '../../app/theme/app_theme.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_typography.dart';
+import '../../app/theme/app_spacing.dart';
 import '../../core/session/session_controller.dart';
 
-/// Bottom navigation shell per PRD-Design section 5:
-/// Home / Memories / Doodle / Us. Labels always visible, not icon-only.
+/// Bottom navigation shell per PRD-Design section 5.
+/// MVP P0 shows Home and Us only; Memories and Doodle tabs are hidden until
+/// functional — no dead tabs, labels always visible, not icon-only.
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.child, required this.location});
 
@@ -15,65 +18,57 @@ class HomeShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionProvider);
-
-    var index = 0;
-    if (location.startsWith('/memories')) {
-      index = 1;
-    } else if (location.startsWith('/doodle')) {
-      index = 2;
-    } else if (location.startsWith('/us')) {
-      index = 3;
-    }
-
+    const paths = ['/home', '/memories', '/doodle', '/letters', '/us'];
+    const labels = ['Beranda', 'Kenangan', 'Coretan', 'Surat', 'Kita'];
+    const icons = [
+      Icons.home_outlined,
+      Icons.photo_library_outlined,
+      Icons.draw_outlined,
+      Icons.mail_outline,
+      Icons.people_outline,
+    ];
+    final index = paths.indexWhere((path) => location.startsWith(path));
     return Scaffold(
       body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) {
-          switch (i) {
-            case 0:
-              context.go('/home');
-            case 1:
-              context.go('/memories');
-            case 2:
-              context.go('/doodle');
-            case 3:
-              context.go('/us');
-          }
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.outlineDecorative),
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: NavigationBar(
+              height: 72,
+              backgroundColor: Colors.transparent,
+              selectedIndex: index < 0 ? 0 : index,
+              onDestinationSelected: (i) => context.go(paths[i]),
+              destinations: [
+                for (var i = 0; i < paths.length; i++)
+                  NavigationDestination(
+                    icon: i == 2
+                        ? Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.draw_outlined,
+                              color: Colors.white,
+                              size: 21,
+                            ),
+                          )
+                        : Icon(icons[i]),
+                    label: labels[i],
+                  ),
+              ],
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.photo_library_outlined),
-            selectedIcon: Icon(Icons.photo_library_rounded),
-            label: 'Kenangan',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.draw_outlined),
-            selectedIcon: Icon(Icons.draw_rounded),
-            label: 'Doodle',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_outline),
-            selectedIcon: Icon(Icons.favorite_rounded),
-            label: 'Us',
-          ),
-        ],
+        ),
       ),
-      floatingActionButton: session.isPaired && location.startsWith('/home')
-          ? FloatingActionButton(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              tooltip: 'Tulis surat',
-              onPressed: () => context.push('/letters/compose'),
-              child: const Icon(Icons.edit_note_rounded),
-            )
-          : null,
     );
   }
 }
@@ -92,23 +87,22 @@ class OfflineBanner extends ConsumerWidget {
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 8,
+            horizontal: AppSpacing.pageMargin,
+            vertical: AppSpacing.s,
           ),
           child: Row(
             children: [
-              const Icon(Icons.wifi_off_outlined,
-                  size: 16, color: AppColors.warning),
-              const SizedBox(width: 8),
+              const Icon(
+                Icons.wifi_off_outlined,
+                size: 16,
+                color: AppColors.warning,
+              ),
+              const SizedBox(width: AppSpacing.s),
               Expanded(
                 child: Text(
                   'Kamu sedang offline. Menampilkan data terakhir yang tersedia.',
-                  style: TextStyle(
-                    fontFamily: DuodleTheme.fontBody,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12.5,
-                    color: AppColors.ink,
-                  ),
+                  style: AppTypography.caption(context)
+                      .copyWith(color: AppColors.ink),
                 ),
               ),
             ],

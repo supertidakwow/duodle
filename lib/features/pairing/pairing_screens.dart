@@ -1,8 +1,10 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_spacing.dart';
@@ -38,9 +40,11 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
       final invite = await ref.read(backendProvider).createInvite(user);
       setState(() => _invite = invite);
     } catch (e) {
-      setState(() => _error = e.toString().contains('ALREADY_PAIRED')
-          ? 'Kamu sudah terhubung dengan pasangan.'
-          : 'Gagal membuat kode. Coba lagi.');
+      setState(
+        () => _error = e.toString().contains('ALREADY_PAIRED')
+            ? 'Kamu sudah terhubung dengan pasangan.'
+            : 'Gagal membuat kode. Coba lagi.',
+      );
     } finally {
       if (mounted) setState(() => _creating = false);
     }
@@ -50,17 +54,14 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(sessionProvider).user;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pairing')),
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.pageMargin),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Hubungkan ruang kalian',
-                style: AppTypography.h1(context),
-              ),
+              Text('Ajak pasanganmu', style: AppTypography.h1(context)),
               const SizedBox(height: AppSpacing.s),
               Text(
                 'Satu orang membuat kode, satu orang memasukkannya. '
@@ -69,12 +70,28 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                     .copyWith(color: AppColors.inkMuted),
               ),
               const SizedBox(height: AppSpacing.xl),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Buat kode')),
+                  ButtonSegment(value: true, label: Text('Masukkan kode')),
+                ],
+                selected: const {false},
+                onSelectionChanged: (v) {
+                  if (v.first) context.push('/pairing/enter');
+                },
+              ),
+              const SizedBox(height: 20),
               PaperCard(
-                variant: PaperCardVariant.note,
+                variant: PaperCardVariant.plain,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Buat kode undangan', style: AppTypography.title(context)),
+                    Text(
+                      _invite == null
+                          ? 'Undangan untuk pasangan'
+                          : 'Kode undangan',
+                      style: AppTypography.caption(context),
+                    ),
                     const SizedBox(height: AppSpacing.s),
                     if (_invite != null) ...[
                       Text(
@@ -102,7 +119,8 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                        content: Text('Kode disalin.')),
+                                      content: Text('Kode disalin.'),
+                                    ),
                                   );
                                 }
                               },
@@ -114,10 +132,9 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                               label: 'Batalkan',
                               variant: DoodleButtonVariant.text,
                               onPressed: () {
-                                ref.read(backendProvider).cancelInvite(
-                                      _invite!.code,
-                                      user!.id,
-                                    );
+                                ref
+                                    .read(backendProvider)
+                                    .cancelInvite(_invite!.code, user!.id);
                                 setState(() => _invite = null);
                               },
                             ),
@@ -139,13 +156,36 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                     ],
                     if (_error != null) ...[
                       const SizedBox(height: AppSpacing.m),
-                      Text(_error!, style: const TextStyle(color: AppColors.error)),
+                      Text(
+                        _error!,
+                        style: const TextStyle(color: AppColors.error),
+                      ),
                     ],
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Punya kode dari pasangan?', style: AppTypography.h2(context)),
+              if (_invite != null)
+                PaperCard(
+                  variant: PaperCardVariant.note,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.sync, color: AppColors.primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Menunggu pasangan…\nBagikan kode untuk memulai ruang kalian.',
+                          style: AppTypography.caption(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                'Punya kode dari pasangan?',
+                style: AppTypography.title(context),
+              ),
               const SizedBox(height: AppSpacing.m),
               DoodleButton(
                 label: 'Masukkan kode',
@@ -185,8 +225,9 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
       _error = null;
     });
     try {
-      final preview =
-          await ref.read(backendProvider).previewInvite(_codeController.text);
+      final preview = await ref
+          .read(backendProvider)
+          .previewInvite(_codeController.text);
       setState(() => _preview = preview);
     } on PairingException catch (e) {
       setState(() => _error = e.message);
@@ -205,10 +246,9 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
       _error = null;
     });
     try {
-      await ref.read(backendProvider).acceptInvite(
-            acceptor: user,
-            code: _codeController.text,
-          );
+      await ref
+          .read(backendProvider)
+          .acceptInvite(acceptor: user, code: _codeController.text);
       await ref.read(sessionProvider.notifier).refreshCouple();
       if (mounted) context.go('/home');
     } on PairingException catch (e) {
@@ -260,7 +300,10 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Undangan dari', style: AppTypography.caption(context)),
+                      Text(
+                        'Undangan dari',
+                        style: AppTypography.caption(context),
+                      ),
                       Text(
                         _preview!.inviterName,
                         style: AppTypography.h2(context),

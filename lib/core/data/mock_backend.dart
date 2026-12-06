@@ -1,11 +1,17 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart' show Icons;
+
 import 'models.dart';
 
 /// In-memory mock backend implementing the P0 business rules.
 /// Real implementation (Supabase + Cloudflare Worker) follows SRS section 2;
 /// this seam is the repository abstraction required by NFR-10.
 class MockBackend {
+  void updateProfile(UserProfile user) {
+    if (_users.containsKey(user.id)) _users[user.id] = user;
+  }
+
   factory MockBackend() => _instance;
   MockBackend._internal();
   static final MockBackend _instance = MockBackend._internal();
@@ -54,7 +60,10 @@ class MockBackend {
     final normalized = email.trim().toLowerCase();
     if (_passwords[normalized] != password) {
       // FR-01: do not leak account existence.
-      throw AuthException('INVALID_CREDENTIALS', 'Email atau kata sandi salah.');
+      throw AuthException(
+        'INVALID_CREDENTIALS',
+        'Email atau kata sandi salah.',
+      );
     }
     return _users.values.firstWhere((u) => u.email == normalized);
   }
@@ -71,7 +80,10 @@ class MockBackend {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final existingCouple = _activeCoupleOf(creator.id);
     if (existingCouple != null) {
-      throw PairingException('ALREADY_PAIRED', 'Kamu sudah terhubung dengan pasangan.');
+      throw PairingException(
+        'ALREADY_PAIRED',
+        'Kamu sudah terhubung dengan pasangan.',
+      );
     }
     final code = _generateCode();
     _invites[code] = _Invite(
@@ -94,10 +106,16 @@ class MockBackend {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final invite = _invites[code.trim().toUpperCase()];
     if (invite == null) {
-      throw PairingException('INVALID_CODE', 'Kode tidak ditemukan. Periksa kembali.');
+      throw PairingException(
+        'INVALID_CODE',
+        'Kode tidak ditemukan. Periksa kembali.',
+      );
     }
     if (DateTime.now().isAfter(invite.expiresAt)) {
-      throw PairingException('PAIRING_EXPIRED', 'Kode ini sudah kedaluwarsa. Minta kode baru.');
+      throw PairingException(
+        'PAIRING_EXPIRED',
+        'Kode ini sudah kedaluwarsa. Minta kode baru.',
+      );
     }
     if (invite.revoked) {
       throw PairingException('REVOKED', 'Undangan ini sudah dibatalkan.');
@@ -120,19 +138,34 @@ class MockBackend {
       throw PairingException('INVALID_CODE', 'Kode tidak ditemukan.');
     }
     if (DateTime.now().isAfter(invite.expiresAt)) {
-      throw PairingException('PAIRING_EXPIRED', 'Kode ini sudah kedaluwarsa. Minta kode baru.');
+      throw PairingException(
+        'PAIRING_EXPIRED',
+        'Kode ini sudah kedaluwarsa. Minta kode baru.',
+      );
     }
     if (invite.revoked || invite.consumed) {
-      throw PairingException('USED_OR_REVOKED', 'Kode ini tidak dapat dipakai lagi.');
+      throw PairingException(
+        'USED_OR_REVOKED',
+        'Kode ini tidak dapat dipakai lagi.',
+      );
     }
     if (invite.creatorId == acceptor.id) {
-      throw PairingException('SELF_PAIR', 'Kamu tidak dapat memasangkan dengan dirimu sendiri.');
+      throw PairingException(
+        'SELF_PAIR',
+        'Kamu tidak dapat memasangkan dengan dirimu sendiri.',
+      );
     }
     if (_activeCoupleOf(acceptor.id) != null) {
-      throw PairingException('ALREADY_PAIRED', 'Kamu sudah terhubung dengan pasangan.');
+      throw PairingException(
+        'ALREADY_PAIRED',
+        'Kamu sudah terhubung dengan pasangan.',
+      );
     }
     if (_activeCoupleOf(invite.creatorId) != null) {
-      throw PairingException('CREATOR_PAIRED', 'Pengundang sudah terhubung dengan orang lain.');
+      throw PairingException(
+        'CREATOR_PAIRED',
+        'Pengundang sudah terhubung dengan orang lain.',
+      );
     }
 
     // Atomic: consume invite and create active couple together.
@@ -196,9 +229,12 @@ class MockBackend {
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
     return _moods.values
-        .where((m) =>
-            m.localDate == todayDate &&
-            (m.authorId == _ownerIdOf(couple, 0) || m.authorId == _ownerIdOf(couple, 1)))
+        .where(
+          (m) =>
+              m.localDate == todayDate &&
+              (m.authorId == _ownerIdOf(couple, 0) ||
+                  m.authorId == _ownerIdOf(couple, 1)),
+        )
         .toList();
   }
 
@@ -241,12 +277,14 @@ class MockBackend {
       updatedAt: DateTime.now(),
     );
     _moods[key] = entry;
-    _activities[couple.id]?.add(ActivityItem(
-          id: _nextId(),
-          icon: Icons.mood_outlined,
-          label: '${author.displayName} memperbarui mood',
-          when: DateTime.now(),
-        ));
+    _activities[couple.id]?.add(
+      ActivityItem(
+        id: _nextId(),
+        icon: Icons.mood_outlined,
+        label: '${author.displayName} memperbarui mood',
+        when: DateTime.now(),
+      ),
+    );
     return entry;
   }
 
@@ -284,23 +322,25 @@ class MockBackend {
       status: LetterStatus.sent,
     );
     final list = _letters.putIfAbsent(couple.id, () => []);
-    final duplicate =
-        list.where((l) => l.id == letter.id).toList();
+    final duplicate = list.where((l) => l.id == letter.id).toList();
     if (duplicate.isNotEmpty) return duplicate.first; // idempotent retry
     list.add(letter);
-    _activities[couple.id]?.add(ActivityItem(
-          id: _nextId(),
-          icon: Icons.mail_outline,
-          label: '${sender.displayName} mengirim surat',
-          when: DateTime.now(),
-        ));
+    _activities[couple.id]?.add(
+      ActivityItem(
+        id: _nextId(),
+        icon: Icons.mail_outline,
+        label: '${sender.displayName} mengirim surat',
+        when: DateTime.now(),
+      ),
+    );
     return letter;
   }
 
   /// Returns letters of this couple, newest first, excluding deleted-by-sender.
   List<Letter> lettersOf(Couple couple) {
     final list = _letters[couple.id] ?? const <Letter>[];
-    final sorted = [...list]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final sorted = [...list]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return sorted;
   }
 
@@ -338,8 +378,15 @@ class MockBackend {
   Set<NotificationCategory> preferencesOf(String userId) =>
       _prefs[userId] ?? {...NotificationCategory.values};
 
-  void setPreference(String userId, NotificationCategory category, bool enabled) {
-    final prefs = _prefs.putIfAbsent(userId, () => {...NotificationCategory.values});
+  void setPreference(
+    String userId,
+    NotificationCategory category,
+    bool enabled,
+  ) {
+    final prefs = _prefs.putIfAbsent(
+      userId,
+      () => {...NotificationCategory.values},
+    );
     enabled ? prefs.add(category) : prefs.remove(category);
   }
 

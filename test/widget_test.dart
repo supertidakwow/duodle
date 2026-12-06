@@ -8,8 +8,10 @@ void main() {
   testWidgets('Onboarding shows headline and CTA', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: DuodleApp()));
     await tester.pumpAndSettle();
-    expect(find.text('A little world,'), findsOneWidget);
-    expect(find.text('drawn by two.'), findsOneWidget);
+    expect(
+      find.text('Satu ruang kecil,\ndua orang di dalamnya.'),
+      findsOneWidget,
+    );
     expect(find.text('Mulai'), findsOneWidget);
   });
 

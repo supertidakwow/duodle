@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../core/data/models.dart';
@@ -47,12 +48,13 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final mood = _selected;
     if (mood == null) return;
     setState(() => _busy = true);
-    await ref.read(moodsProvider.notifier).setMood(mood, _noteController.text.trim());
+    await ref
+        .read(moodsProvider.notifier)
+        .setMood(mood, _noteController.text.trim());
     if (mounted) {
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mood tersimpan.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Mood tersimpan.')));
     }
   }
 
@@ -65,24 +67,41 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl,
+          AppSpacing.xl,
+          0,
+          AppSpacing.xl,
+          AppSpacing.xxl,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Bagaimana hari ini?', style: Theme.of(context).textTheme.titleLarge),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Suasana hari ini',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.l),
             GridView.count(
-              crossAxisCount: 3,
+              crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 0.9,
+              childAspectRatio: MediaQuery.textScalerOf(context).scale(1) > 1.3
+                  ? 0.8
+                  : 1.8,
               mainAxisSpacing: AppSpacing.m,
               crossAxisSpacing: AppSpacing.m,
               children: [
@@ -90,7 +109,9 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                   _MoodChip(
                     mood: mood,
                     selected: _selected == mood,
-                    onTap: () => setState(() => _selected = mood),
+                    onTap: () {
+                      if (!_busy) setState(() => _selected = mood);
+                    },
                   ),
               ],
             ),
@@ -145,14 +166,6 @@ class _MoodChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (mood) {
-      MoodCode.happy => AppColors.peach,
-      MoodCode.calm => AppColors.olive,
-      MoodCode.loved => AppColors.rose,
-      MoodCode.tired => AppColors.honey,
-      MoodCode.sad => AppColors.outlineDecorative,
-      MoodCode.angry => AppColors.outline,
-    };
     return Semantics(
       button: true,
       selected: selected,
@@ -163,7 +176,7 @@ class _MoodChip extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           decoration: BoxDecoration(
-            color: selected ? color : Colors.transparent,
+            color: selected ? AppColors.primary : AppColors.surfaceSecondary,
             borderRadius: BorderRadius.circular(AppSpacing.chipRadius),
             border: Border.all(
               color: selected ? AppColors.primary : AppColors.outlineDecorative,
@@ -173,20 +186,24 @@ class _MoodChip extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(mood.emoji, style: const TextStyle(fontSize: 28)),
+              Icon(
+                mood.icon,
+                size: 28,
+                color: selected ? AppColors.onPrimary : AppColors.ink,
+              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 mood.label,
                 style: TextStyle(
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                  color: AppColors.ink,
+                  color: selected ? AppColors.onPrimary : AppColors.ink,
                 ),
               ),
               // Selection indicator beyond color alone.
               Icon(
                 selected ? Icons.check_circle_rounded : Icons.circle_outlined,
                 size: 16,
-                color: selected ? AppColors.primary : AppColors.outline,
+                color: selected ? AppColors.onPrimary : AppColors.outline,
               ),
             ],
           ),

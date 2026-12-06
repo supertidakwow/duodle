@@ -150,6 +150,7 @@ class _JournalState extends State<Journal> {
         ]),
         1 => Memories(album),
         2 => DoodleGallery(drawings),
+        3 => LettersPage(letters, draft, (v) => draft = v),
         _ => PageBody([
           const Heading('Tentang kita'),
           gap,
@@ -204,8 +205,9 @@ class _JournalState extends State<Journal> {
           ),
           NavigationDestination(
             icon: Icon(Icons.draw_outlined),
-            label: 'Doodle',
+            label: 'Coretan',
           ),
+          NavigationDestination(icon: Icon(Icons.mail_outline), label: 'Surat'),
           NavigationDestination(
             icon: Icon(Icons.people_outline),
             label: 'Kita',

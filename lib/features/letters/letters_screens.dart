@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_spacing.dart';
@@ -26,20 +27,26 @@ class LettersScreen extends ConsumerWidget {
     final user = session.user;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Surat kecil')),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.onPrimary,
-        icon: const Icon(Icons.edit_note_rounded),
-        label: const Text('Tulis surat'),
-        onPressed: () => context.push('/letters/compose'),
+      appBar: AppBar(
+        title: const Text('Surat'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: FilledButton.icon(
+              onPressed: () => context.push('/letters/compose'),
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: const Text('Tulis'),
+            ),
+          ),
+        ],
       ),
       body: letters.isEmpty
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.mail_outline_rounded,
               title: 'Belum ada surat',
               message: 'Tulis sesuatu untuk pasanganmu.',
               ctaLabel: 'Tulis surat',
+              onCta: () => context.push('/letters/compose'),
             )
           : ListView.separated(
               padding: const EdgeInsets.all(AppSpacing.pageMargin),
@@ -103,19 +110,23 @@ class LetterTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        isMine ? 'Untuk pasanganmu' : 'Dari ${letter.senderName}',
+                        isMine
+                            ? 'Surat untuk pasangan'
+                            : 'Surat dari ${letter.senderName}',
                         style: AppTypography.title(context),
                       ),
                     ),
                     if (unread)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s, vertical: 2,
+                          horizontal: AppSpacing.s,
+                          vertical: 2,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primary,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.chipRadius),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.chipRadius,
+                          ),
                         ),
                         child: const Text(
                           'Baru',
@@ -141,8 +152,10 @@ class LetterTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        DateFormat('d MMM yyyy, HH:mm', 'id_ID')
-                            .format(letter.createdAt),
+                        DateFormat(
+                          'd MMM yyyy, HH:mm',
+                          'id_ID',
+                        ).format(letter.createdAt),
                         style: AppTypography.caption(context),
                       ),
                     ),
@@ -166,9 +179,18 @@ class _DeliveryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (status) {
-      LetterStatus.sent => const SyncStatus(state: SyncState.sent, compact: true),
-      LetterStatus.pending => const SyncStatus(state: SyncState.pending, compact: true),
-      LetterStatus.failed => const SyncStatus(state: SyncState.failed, compact: true),
+      LetterStatus.sent => const SyncStatus(
+        state: SyncState.sent,
+        compact: true,
+      ),
+      LetterStatus.pending => const SyncStatus(
+        state: SyncState.pending,
+        compact: true,
+      ),
+      LetterStatus.failed => const SyncStatus(
+        state: SyncState.failed,
+        compact: true,
+      ),
     };
   }
 }
@@ -200,7 +222,7 @@ class LetterDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(
           isMine ? 'Suratmu' : 'Dari ${letter.senderName}',
-          style: AppTypography.title(context),
+          style: AppTypography.h1(context),
         ),
         actions: [
           if (isMine)
@@ -223,8 +245,10 @@ class LetterDetailScreen extends ConsumerWidget {
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(dialogContext).pop(true),
-                        child: const Text('Hapus',
-                            style: TextStyle(color: AppColors.error)),
+                        child: const Text(
+                          'Hapus',
+                          style: TextStyle(color: AppColors.error),
+                        ),
                       ),
                     ],
                   ),
@@ -244,8 +268,10 @@ class LetterDetailScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                DateFormat('EEEE, d MMMM yyyy • HH:mm', 'id_ID')
-                    .format(letter.createdAt),
+                DateFormat(
+                  'EEEE, d MMMM yyyy • HH:mm',
+                  'id_ID',
+                ).format(letter.createdAt),
                 style: AppTypography.caption(context),
                 textAlign: TextAlign.center,
               ),
@@ -254,14 +280,31 @@ class LetterDetailScreen extends ConsumerWidget {
               PaperCard(
                 variant: PaperCardVariant.plain,
                 padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Text(
-                  letter.body,
-                  style: AppTypography.bodyText(context).copyWith(height: 1.7),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: MediaQuery.sizeOf(context).height * 0.48,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Untuk kamu,', style: AppTypography.h1(context)),
+                      const SizedBox(height: 20),
+                      SelectableText(
+                        letter.body,
+                        style: AppTypography.bodyText(context)
+                            .copyWith(height: 1.8),
+                      ),
+                      const SizedBox(height: 28),
+                      Text(
+                        '— ${letter.senderName}',
+                        style: AppTypography.h1(context),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.m),
-              if (isMine)
-                Center(child: _DeliveryBadge(status: letter.status)),
+              if (isMine) Center(child: _DeliveryBadge(status: letter.status)),
             ],
           ),
         ),
@@ -301,7 +344,9 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
       _sending = true;
       _error = null;
     });
-    final result = await ref.read(lettersProvider.notifier).send(_controller.text);
+    final result = await ref
+        .read(lettersProvider.notifier)
+        .send(_controller.text);
     if (!mounted) return;
     setState(() => _sending = false);
     switch (result.status) {
@@ -336,6 +381,8 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text('Untuk kamu,', style: AppTypography.h1(context)),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _controller,
                   maxLines: 10,
@@ -386,7 +433,10 @@ abstract final class ConfirmationDialogHelper {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Buang', style: TextStyle(color: AppColors.error)),
+            child: const Text(
+              'Buang',
+              style: TextStyle(color: AppColors.error),
+            ),
           ),
         ],
       ),

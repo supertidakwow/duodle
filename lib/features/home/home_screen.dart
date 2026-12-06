@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+
+import 'place_card.dart';
+import '../../shared/widgets/stationery.dart';
+
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_spacing.dart';
@@ -26,10 +30,12 @@ class HomeScreen extends ConsumerWidget {
 
     if (user == null || couple == null || !session.isPaired) {
       // Should be unreachable via router redirect; safe fallback.
-      return const Scaffold(body: EmptyState(
-        title: 'Ruang belum aktif',
-        message: 'Selesaikan pairing untuk membuka ruang kalian.',
-      ));
+      return const Scaffold(
+        body: EmptyState(
+          title: 'Ruang belum aktif',
+          message: 'Selesaikan pairing untuk membuka ruang kalian.',
+        ),
+      );
     }
 
     final backend = ref.read(backendProvider);
@@ -58,7 +64,7 @@ class HomeScreen extends ConsumerWidget {
               DateFormat('EEEE, d MMMM', 'id_ID').format(DateTime.now()),
               style: AppTypography.caption(context),
             ),
-            Text('Halo, ${user.displayName}!', style: AppTypography.title(context)),
+            Text('Halo, kalian!', style: AppTypography.h1(context)),
           ],
         ),
         actions: [
@@ -76,19 +82,24 @@ class HomeScreen extends ConsumerWidget {
           children: [
             // Counter focus card.
             PaperCard(
-              variant: PaperCardVariant.note,
+              variant: PaperCardVariant.plain,
               margin: const EdgeInsets.only(bottom: AppSpacing.l),
               padding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.xl, horizontal: AppSpacing.l,
+                vertical: AppSpacing.xl,
+                horizontal: AppSpacing.l,
               ),
               child: Column(
                 children: [
-                  Icon(Icons.local_florist_outlined,
-                      color: AppColors.olive, size: 32),
+                  Icon(
+                    Icons.local_florist_outlined,
+                    color: AppColors.olive,
+                    size: 32,
+                  ),
                   const SizedBox(height: AppSpacing.m),
                   Text(
                     '$days hari bersama',
-                    style: AppTypography.display1(context),
+                    style: AppTypography.display1(context)
+                        .copyWith(color: AppColors.primary),
                   ),
                   if (couple.relationshipStartDate != null) ...[
                     const SizedBox(height: AppSpacing.xs),
@@ -127,6 +138,15 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.xl),
 
+            const StationeryLabel('Tempat bersama'),
+            const PlaceCard(),
+            const StationeryLabel('Widget layar utama'),
+            StationeryRow(
+              icon: Icons.widgets_outlined,
+              title: 'Widget hari bersama',
+              subtitle: 'Lihat pilihan tampilan',
+              onTap: () => context.push('/widget-preview'),
+            ),
             // Letters shortcut.
             Text('Surat kecil', style: AppTypography.h2(context)),
             const SizedBox(height: AppSpacing.m),
@@ -171,7 +191,10 @@ class HomeScreen extends ConsumerWidget {
                       style: AppTypography.bodyText(context),
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.inkMuted),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.inkMuted,
+                  ),
                 ],
               ),
             ),
@@ -273,7 +296,11 @@ class _MoodSlot extends StatelessWidget {
         children: [
           Text(label, style: AppTypography.caption(context)),
           const SizedBox(height: AppSpacing.s),
-          Text(code?.emoji ?? '🫥', style: const TextStyle(fontSize: 34)),
+          Icon(
+            code?.icon ?? Icons.sentiment_neutral_outlined,
+            size: 28,
+            color: AppColors.primary,
+          ),
           const SizedBox(height: AppSpacing.s),
           Text(
             code?.label ?? emptyLabel,

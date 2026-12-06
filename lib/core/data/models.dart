@@ -2,7 +2,7 @@
 /// Server IDs are UUIDs in production; the mock backend generates simple ids.
 library;
 
-import 'package:material_ui/material_ui.dart' show IconData;
+import 'package:material_ui/material_ui.dart' show IconData, Icons;
 
 class UserProfile {
   const UserProfile({
@@ -18,11 +18,11 @@ class UserProfile {
   final int? avatarColor;
 
   UserProfile copyWith({String? displayName}) => UserProfile(
-        id: id,
-        displayName: displayName ?? this.displayName,
-        email: email,
-        avatarColor: avatarColor,
-      );
+    id: id,
+    displayName: displayName ?? this.displayName,
+    email: email,
+    avatarColor: avatarColor,
+  );
 }
 
 /// BR-01: couple state lifecycle.
@@ -117,6 +117,14 @@ enum MoodCode {
   final String label;
   final String emoji;
   final String token;
+  IconData get icon => switch (this) {
+    MoodCode.happy => Icons.sentiment_satisfied_alt,
+    MoodCode.calm => Icons.spa_outlined,
+    MoodCode.loved => Icons.favorite_border,
+    MoodCode.tired => Icons.bedtime_outlined,
+    MoodCode.sad => Icons.water_drop_outlined,
+    MoodCode.angry => Icons.bolt_outlined,
+  };
 }
 
 /// Notification categories for FR-12 / DS-08.

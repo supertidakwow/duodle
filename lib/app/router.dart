@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'journal.dart';
+import 'memories.dart';
+import 'drawing.dart';
+import '../features/home/widget_preview_screen.dart';
+
 import '../core/session/session_controller.dart';
 import '../features/auth/auth_screens.dart';
 import '../features/doodle/doodle_screen.dart';
@@ -15,6 +19,15 @@ import '../features/pairing/pairing_screens.dart';
 import '../features/us/profile_screen.dart';
 import '../features/us/settings_screens.dart';
 import '../features/us/us_screen.dart';
+
+final _albumProvider = Provider<Album>((ref) {
+  ref.watch(sessionProvider.select((s) => (s.user?.id, s.couple?.id)));
+  return Album();
+});
+final _drawingsProvider = Provider<List<Drawing>>((ref) {
+  ref.watch(sessionProvider.select((s) => (s.user?.id, s.couple?.id)));
+  return [];
+});
 
 /// GoRouter per SRS section 2 (Riverpod + GoRouter).
 /// Auth and pairing guards: unauthenticated users land on onboarding;
@@ -66,6 +79,10 @@ GoRouter buildRouter(Ref ref) {
           ),
         ],
       ),
+      GoRoute(
+        path: '/widget-preview',
+        builder: (_, _) => const WidgetPreviewScreen(),
+      ),
       ShellRoute(
         builder: (context, state, child) => HomeShell(
           location: state.uri.path,
@@ -77,6 +94,29 @@ GoRouter buildRouter(Ref ref) {
           ),
         ),
         routes: [
+          GoRoute(
+            path: '/letters',
+            builder: (context, state) => const LettersScreen(),
+            routes: [
+              GoRoute(
+                path: 'compose',
+                builder: (context, state) => const ComposeLetterScreen(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (context, state) =>
+                    LetterDetailScreen(letterId: state.pathParameters['id']!),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/memories',
+            builder: (_, _) => Memories(ref.read(_albumProvider)),
+          ),
+          GoRoute(
+            path: '/doodle',
+            builder: (_, _) => DoodleGallery(ref.read(_drawingsProvider)),
+          ),
           GoRoute(
             path: '/home',
             builder: (context, state) => const HomeScreen(),
@@ -106,21 +146,6 @@ GoRouter buildRouter(Ref ref) {
                 builder: (context, state) => const PrivacyScreen(),
               ),
             ],
-          ),
-        ],
-      ),
-      GoRoute(
-        path: '/letters',
-        builder: (context, state) => const LettersScreen(),
-        routes: [
-          GoRoute(
-            path: 'compose',
-            builder: (context, state) => const ComposeLetterScreen(),
-          ),
-          GoRoute(
-            path: ':id',
-            builder: (context, state) =>
-                LetterDetailScreen(letterId: state.pathParameters['id']!),
           ),
         ],
       ),

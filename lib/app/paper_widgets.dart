@@ -10,7 +10,7 @@ class Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: script.copyWith(fontSize: 46, fontWeight: FontWeight.w600),
+    style: script.copyWith(fontSize: 32, fontWeight: FontWeight.w600),
   );
 }
 
@@ -82,8 +82,8 @@ class PaperPage extends StatelessWidget {
   const PaperPage(this.title, this.children, {super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(),
-    body: PageBody([Heading(title), gap, ...children]),
+    appBar: AppBar(title: Text(title)),
+    body: PageBody(children),
   );
 }
 

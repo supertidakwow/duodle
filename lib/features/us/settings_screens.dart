@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_spacing.dart';
@@ -8,6 +9,7 @@ import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/widgets/doodle_button.dart';
 import '../../shared/widgets/paper_card.dart';
+import '../../shared/widgets/stationery.dart';
 
 /// DS-08 Settings & Privacy / F06,F07 (P0): notification preferences per
 /// category, privacy options, unpair and account deletion. Destructive
@@ -31,7 +33,7 @@ class NotificationsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.pageMargin),
           children: [
-            Text('Pilih kategori', style: AppTypography.h1(context)),
+            const StationeryLabel('Notifikasi'),
             const SizedBox(height: AppSpacing.s),
             Text(
               'Notifikasi hanya berisi pemberitahuan umum, tanpa isi surat '
@@ -70,11 +72,11 @@ class NotificationsScreen extends ConsumerWidget {
   }
 
   String _label(NotificationCategory category) => switch (category) {
-        NotificationCategory.letters => 'Surat baru',
-        NotificationCategory.moods => 'Pembaruan mood',
-        NotificationCategory.memories => 'Kenangan baru',
-        NotificationCategory.doodles => 'Doodle baru',
-      };
+    NotificationCategory.letters => 'Surat baru',
+    NotificationCategory.moods => 'Pembaruan mood',
+    NotificationCategory.memories => 'Kenangan baru',
+    NotificationCategory.doodles => 'Doodle baru',
+  };
 }
 
 class _PrefTile extends StatelessWidget {
@@ -90,13 +92,10 @@ class _PrefTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SwitchListTile(
-      title: Text(title, style: AppTypography.bodyText(context)),
-      value: value,
-      onChanged: onChanged,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.l, vertical: AppSpacing.s,
-      ),
+    return StationeryRow(
+      icon: Icons.notifications_outlined,
+      title: title,
+      trailing: Switch(value: value, onChanged: onChanged),
     );
   }
 }
@@ -108,12 +107,32 @@ class PrivacyScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Privasi & pairing')),
+      appBar: AppBar(title: const Text('Pengaturan & privasi')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.pageMargin),
           children: [
-            Text('Kendali', style: AppTypography.h1(context)),
+            const StationeryLabel('Notifikasi'),
+            StationeryRow(
+              icon: Icons.notifications_outlined,
+              title: 'Notifikasi umum',
+              subtitle: 'Pilih surat, mood, foto & coretan',
+              onTap: () => context.push('/us/notifications'),
+            ),
+            const StationeryLabel('Akun'),
+            StationeryRow(
+              icon: Icons.person_outline,
+              title: 'Profil',
+              subtitle: ref.watch(sessionProvider).user?.displayName,
+              onTap: () => context.push('/us/profile'),
+            ),
+            StationeryRow(
+              icon: Icons.alternate_email,
+              title: 'Email',
+              subtitle: ref.watch(sessionProvider).user?.email,
+            ),
+            const StationeryLabel('Privasi'),
+
             const SizedBox(height: AppSpacing.s),
             Text(
               'Ruang kalian hanya milik dua akun. Kamu bisa mengakhirinya '
@@ -126,8 +145,10 @@ class PrivacyScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Akhiri ruang bersama (unpair)',
-                      style: AppTypography.title(context)),
+                  Text(
+                    'Zona berbahaya · Akhiri pairing',
+                    style: AppTypography.title(context),
+                  ),
                   const SizedBox(height: AppSpacing.s),
                   Text(
                     'Mengakhiri ruang bersama akan mencabut akses kedua akun '
@@ -150,8 +171,10 @@ class PrivacyScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Hapus akun dan data',
-                      style: AppTypography.title(context)),
+                  Text(
+                    'Hapus akun dan data',
+                    style: AppTypography.title(context),
+                  ),
                   const SizedBox(height: AppSpacing.s),
                   Text(
                     'Permintaan penghapusan mencabut akses, menghapus ruang '
@@ -197,7 +220,10 @@ class PrivacyScreen extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Akhiri', style: TextStyle(color: AppColors.error)),
+            child: const Text(
+              'Akhiri',
+              style: TextStyle(color: AppColors.error),
+            ),
           ),
         ],
       ),
@@ -240,8 +266,10 @@ class PrivacyScreen extends ConsumerWidget {
             onPressed: passwordController.text.isEmpty
                 ? null
                 : () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Hapus akun',
-                style: TextStyle(color: AppColors.error)),
+            child: const Text(
+              'Hapus akun',
+              style: TextStyle(color: AppColors.error),
+            ),
           ),
         ],
       ),

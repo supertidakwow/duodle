@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../app/theme/app_motion.dart';
 import '../../app/theme/app_spacing.dart';
 
@@ -38,65 +39,69 @@ class _DoodleButtonState extends State<DoodleButton> {
     final duration = AppMotion.adapt(context, AppMotion.buttonPress);
 
     Widget buildChild(Color color) => Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (widget.loading) ...[
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: color,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s),
-            ] else if (widget.icon != null) ...[
-              Icon(widget.icon, size: 20, color: color),
-              const SizedBox(width: AppSpacing.s),
-            ],
-            Flexible(child: Text(widget.label, style: TextStyle(color: color))),
-          ],
-        );
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (widget.loading) ...[
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2, color: color),
+          ),
+          const SizedBox(width: AppSpacing.s),
+        ] else if (widget.icon != null) ...[
+          Icon(widget.icon, size: 20, color: color),
+          const SizedBox(width: AppSpacing.s),
+        ],
+        Flexible(
+          child: Text(widget.label, style: TextStyle(color: color)),
+        ),
+      ],
+    );
 
     final button = switch (widget.variant) {
       DoodleButtonVariant.primary => ElevatedButton(
-          onPressed: disabled ? null : () => _tap(duration),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColorsFromVariant.primary,
-            foregroundColor: AppColorsFromVariant.onPrimary,
-            disabledBackgroundColor:
-                AppColorsFromVariant.primary.withValues(alpha: 0.5),
+        onPressed: disabled ? null : () => _tap(duration),
+        style: ElevatedButton.styleFrom(
+          shape: const StadiumBorder(),
+          elevation: 0,
+          backgroundColor: AppColorsFromVariant.primary,
+          foregroundColor: AppColorsFromVariant.onPrimary,
+          disabledBackgroundColor: AppColorsFromVariant.primary.withValues(
+            alpha: 0.5,
           ),
-          child: buildChild(AppColorsFromVariant.onPrimary),
         ),
+        child: buildChild(AppColorsFromVariant.onPrimary),
+      ),
       DoodleButtonVariant.secondary => OutlinedButton(
-          onPressed: disabled ? null : () => _tap(duration),
-          style: OutlinedButton.styleFrom(
-            side: BorderSide(
-              color: disabled
-                  ? AppColorsFromVariant.primary.withValues(alpha: 0.4)
-                  : AppColorsFromVariant.primary,
-            ),
+        onPressed: disabled ? null : () => _tap(duration),
+        style: OutlinedButton.styleFrom(
+          shape: const StadiumBorder(),
+          side: BorderSide(
+            color: disabled
+                ? AppColorsFromVariant.primary.withValues(alpha: 0.4)
+                : AppColorsFromVariant.primary,
           ),
-          child: buildChild(AppColorsFromVariant.primary),
         ),
+        child: buildChild(AppColorsFromVariant.primary),
+      ),
       DoodleButtonVariant.text => TextButton(
-          onPressed: disabled ? null : () => _tap(duration),
-          child: buildChild(AppColorsFromVariant.primary),
-        ),
+        onPressed: disabled ? null : () => _tap(duration),
+        child: buildChild(AppColorsFromVariant.primary),
+      ),
       DoodleButtonVariant.destructive => OutlinedButton(
-          onPressed: disabled ? null : () => _tap(duration),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColorsFromVariant.error,
-            side: BorderSide(
-              color: disabled
-                  ? AppColorsFromVariant.error.withValues(alpha: 0.4)
-                  : AppColorsFromVariant.error,
-            ),
+        onPressed: disabled ? null : () => _tap(duration),
+        style: OutlinedButton.styleFrom(
+          shape: const StadiumBorder(),
+          foregroundColor: AppColorsFromVariant.error,
+          side: BorderSide(
+            color: disabled
+                ? AppColorsFromVariant.error.withValues(alpha: 0.4)
+                : AppColorsFromVariant.error,
           ),
-          child: buildChild(AppColorsFromVariant.error),
         ),
+        child: buildChild(AppColorsFromVariant.error),
+      ),
     };
 
     return AnimatedScale(
