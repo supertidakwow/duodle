@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'paper_widgets.dart';
 import 'postcard.dart';
 import 'theme/app_theme.dart';
-import 'duodle_app.dart' show Privacy;
+import 'journal_privacy.dart';
 import 'memories.dart';
 import 'drawing.dart';
 
@@ -75,7 +75,7 @@ class _JournalState extends State<Journal> {
         ]),
       ),
     );
-    if (leave == true && mounted) context.go('/');
+    if (leave == true && mounted) context.go('/onboarding');
   }
 
   @override

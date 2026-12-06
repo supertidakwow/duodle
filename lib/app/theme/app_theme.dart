@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'app_colors.dart';
 
 /// Material 3 foundation customized with the Warm Doodle Scrapbook tokens.
@@ -24,7 +25,7 @@ ThemeData buildAppTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
-    fontFamily: 'Nunito',
+    fontFamily: 'DM Sans',
   );
 
   return base.copyWith(
@@ -51,7 +52,7 @@ ThemeData buildAppTheme() {
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
-          fontFamily: 'Nunito',
+          fontFamily: 'DM Sans',
           fontWeight: FontWeight.w700,
           fontSize: 12,
           color: states.contains(WidgetState.selected)
@@ -70,7 +71,7 @@ ThemeData buildAppTheme() {
           borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
         ),
         textStyle: const TextStyle(
-          fontFamily: 'Nunito',
+          fontFamily: 'DM Sans',
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -86,7 +87,7 @@ ThemeData buildAppTheme() {
           borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
         ),
         textStyle: const TextStyle(
-          fontFamily: 'Nunito',
+          fontFamily: 'DM Sans',
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -96,7 +97,7 @@ ThemeData buildAppTheme() {
       style: TextButton.styleFrom(
         foregroundColor: AppColors.primary,
         textStyle: const TextStyle(
-          fontFamily: 'Nunito',
+          fontFamily: 'DM Sans',
           fontWeight: FontWeight.w700,
           fontSize: 15,
         ),
@@ -136,7 +137,7 @@ ThemeData buildAppTheme() {
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: AppColors.ink,
       contentTextStyle: TextStyle(
-        fontFamily: 'Nunito',
+        fontFamily: 'DM Sans',
         fontSize: 15,
         color: AppColors.onPrimary,
       ),
@@ -151,7 +152,9 @@ ThemeData buildAppTheme() {
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.cardRadius)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.cardRadius),
+        ),
       ),
       showDragHandle: true,
     ),
@@ -173,3 +176,14 @@ abstract final class AppSpacing {
   static const double cardRadius = 16;
   static const double minTouchTarget = 48;
 }
+
+const paper = Color(0xfffff8ee);
+const sheet = Color(0xfffffcf6);
+const ink = Color(0xff382d28);
+const muted = Color(0xff705d50);
+const clay = Color(0xffa34e37);
+const line = Color(0xffdbc8b4);
+const sage = Color(0xffcbd3b1);
+const blush = Color(0xffedc3ac);
+const honey = Color(0xffefce84);
+const script = TextStyle(fontFamily: 'Caveat', color: ink, height: 1.05);

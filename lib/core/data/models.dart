@@ -2,7 +2,7 @@
 /// Server IDs are UUIDs in production; the mock backend generates simple ids.
 library;
 
-import 'package:flutter/material.dart' show IconData;
+import 'package:material_ui/material_ui.dart' show IconData;
 
 class UserProfile {
   const UserProfile({

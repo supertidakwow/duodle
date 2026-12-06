@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Motion durations from PRD-Design-Duodle.md section 8.
 abstract final class AppMotion {

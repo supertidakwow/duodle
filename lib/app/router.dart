@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import 'journal.dart';
 import '../core/session/session_controller.dart';
 import '../features/auth/auth_screens.dart';
 import '../features/home/home_screen.dart';
@@ -21,7 +23,9 @@ GoRouter buildRouter(Ref ref) {
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
       final path = state.uri.path;
-      final isPublic = path == '/onboarding' ||
+      if (path == '/contoh') return null;
+      final isPublic =
+          path == '/onboarding' ||
           path == '/login' ||
           path == '/register' ||
           path.startsWith('/pairing');
@@ -40,14 +44,12 @@ GoRouter buildRouter(Ref ref) {
       return null;
     },
     routes: [
+      GoRoute(path: '/contoh', builder: (_, _) => const Journal()),
       GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
       ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/register',
         builder: (context, state) => const RegisterScreen(),
@@ -107,16 +109,14 @@ GoRouter buildRouter(Ref ref) {
           ),
           GoRoute(
             path: ':id',
-            builder: (context, state) => LetterDetailScreen(
-              letterId: state.pathParameters['id']!,
-            ),
+            builder: (context, state) =>
+                LetterDetailScreen(letterId: state.pathParameters['id']!),
           ),
         ],
       ),
     ],
-    errorBuilder: (context, state) => const Scaffold(
-      body: Center(child: Text('Halaman tidak ditemukan.')),
-    ),
+    errorBuilder: (context, state) =>
+        const Scaffold(body: Center(child: Text('Halaman tidak ditemukan.'))),
   );
 }
 

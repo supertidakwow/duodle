@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Design tokens from PRD-Design-Duodle.md section 4.1.
 /// Warm light theme only; dark mode is backlog (not a simple inversion).
