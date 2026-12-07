@@ -57,8 +57,8 @@ void main() {
         operationUuid: 'layout-letter',
       );
       for (final e in {
-        'Caveat': 'assets/fonts/Caveat.ttf',
-        'DM Sans': 'assets/fonts/DMSans.ttf',
+        'Gaegu': 'assets/fonts/Gaegu-Regular.ttf',
+        'GochiHand': 'assets/fonts/GochiHand-Regular.ttf',
         'MaterialIcons': 'fonts/MaterialIcons-Regular.otf',
       }.entries) {
         await (FontLoader(e.key)..addFont(rootBundle.load(e.value))).load();

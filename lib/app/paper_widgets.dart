@@ -106,6 +106,23 @@ class Entry extends StatelessWidget {
 
 Future<T?> open<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+
+/// Centered popup dialog (popup in the middle of the screen).
+Future<T?> openDialog<T>(BuildContext context, Widget page) =>
+    showDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => page,
+    );
+
+/// Modal bottom sheet variant.
+Future<T?> openSheet<T>(BuildContext context, Widget page) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => page,
+    );
 Future<bool> confirm(BuildContext c, String title, String detail) async =>
     await showDialog<bool>(
       context: c,

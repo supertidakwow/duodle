@@ -49,10 +49,13 @@ void main() {
         'Kita': '/us',
         'Beranda': '/home',
       }.entries) {
-        await tester.tap(find.text(item.key));
+        await tester.tap(find.text(item.key).last);
         await tester.pumpAndSettle();
         expect(find.text('Page ${item.value}'), findsOneWidget);
-        expect(find.byType(NavigationDestination), findsNWidgets(5));
+        // Pill nav keeps all five labels visible on every tab.
+        for (final label in ['Beranda', 'Kenangan', 'Coretan', 'Surat', 'Kita']) {
+          expect(find.text(label), findsWidgets, reason: label);
+        }
       }
     },
   );

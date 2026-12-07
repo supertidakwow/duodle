@@ -247,12 +247,6 @@ class MockBackend {
     return owners.isNotEmpty && slot < owners.length ? owners[slot] : '';
   }
 
-  List<ActivityItem> recentActivity(Couple couple, {int limit = 5}) {
-    final items = _activities[couple.id] ?? const <ActivityItem>[];
-    final sorted = [...items]..sort((a, b) => b.when.compareTo(a.when));
-    return sorted.take(limit).toList();
-  }
-
   // ── F04: mood ──────────────────────────────────────────────────────────────
 
   /// BR-03: only the author may mutate; one mood per user per local date.

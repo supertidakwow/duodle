@@ -106,25 +106,16 @@ class ActivityItem {
 
 /// Six 2D mood expressions per PRD-Design section 4.4.
 enum MoodCode {
-  happy('Senang', '😊', 'peach'),
-  calm('Tenang', '🌿', 'olive'),
-  loved('Sayang', '🥰', 'rose'),
-  tired('Lelah', '😴', 'honey'),
-  sad('Sedih', '🌧️', 'outline'),
-  angry('Kesal', '⚡', 'error');
+  calm('Tenang', Icons.spa_outlined),
+  happy('Senang', Icons.sentiment_satisfied_outlined),
+  hug('Butuh pelukan', Icons.volunteer_activism_outlined),
+  energy('Penuh energi', Icons.bolt_outlined),
+  tired('Lelah', Icons.bed_outlined),
+  sad('Sedih', Icons.cloud_outlined);
 
-  const MoodCode(this.label, this.emoji, this.token);
+  const MoodCode(this.label, this.icon);
   final String label;
-  final String emoji;
-  final String token;
-  IconData get icon => switch (this) {
-    MoodCode.happy => Icons.sentiment_satisfied_alt,
-    MoodCode.calm => Icons.spa_outlined,
-    MoodCode.loved => Icons.favorite_border,
-    MoodCode.tired => Icons.bedtime_outlined,
-    MoodCode.sad => Icons.water_drop_outlined,
-    MoodCode.angry => Icons.bolt_outlined,
-  };
+  final IconData icon;
 }
 
 /// Notification categories for FR-12 / DS-08.

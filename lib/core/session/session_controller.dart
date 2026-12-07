@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/mock_backend.dart';
@@ -12,12 +14,17 @@ class SessionState {
     this.couple,
     this.phase = SessionPhase.unauthenticated,
     this.offline = false,
+    this.coverImage,
   });
 
   final UserProfile? user;
   final Couple? couple;
   final SessionPhase phase;
   final bool offline;
+
+  /// Optional background photo of the Us header (picked via image picker,
+  /// session-scoped until the backend persists media_objects).
+  final Uint8List? coverImage;
 
   bool get isPaired => couple?.state == CoupleState.active;
 
@@ -26,11 +33,14 @@ class SessionState {
     Couple? couple,
     SessionPhase? phase,
     bool? offline,
+    Uint8List? coverImage,
+    bool removeCover = false,
   }) => SessionState(
     user: user ?? this.user,
     couple: couple ?? this.couple,
     phase: phase ?? this.phase,
     offline: offline ?? this.offline,
+    coverImage: removeCover ? null : (coverImage ?? this.coverImage),
   );
 
   /// Clears session AND cached private data (SEC-07 / FR-01).
@@ -88,16 +98,22 @@ class SessionController extends StateNotifier<SessionState> {
     state = state.copyWith(couple: updated);
   }
 
+  /// Sets the Us header background photo (session-scoped).
+  Future<void> setCoverImage(Uint8List bytes) async {
+    state = state.copyWith(coverImage: bytes);
+  }
+
+  /// Removes the Us header background photo.
+  Future<void> clearCoverImage() async {
+    state = state.copyWith(removeCover: true);
+  }
+
   void updateDisplayName(String name) {
     final user = state.user;
     if (user == null || name.trim().isEmpty) return;
     final updated = user.copyWith(displayName: name.trim());
     _backend.updateProfile(updated);
     state = state.copyWith(user: updated);
-  }
-
-  Future<void> setOffline(bool offline) async {
-    state = state.copyWith(offline: offline);
   }
 
   /// FR-01: logout clears session and account cache.

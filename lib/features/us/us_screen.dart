@@ -3,125 +3,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_typography.dart';
+import '../../app/theme/app_theme.dart';
 import '../../core/session/session_controller.dart';
-import '../../shared/widgets/paper_card.dart';
-import '../../shared/widgets/stationery.dart';
+import '../../shared/widgets/paper_toggle.dart';
+import '../../shared/widgets/settings_card_tile.dart';
+import 'us_cover_card.dart';
 
-class UsScreen extends ConsumerWidget {
+/// DS-07 "Kita" per duodle.pen: pairing strip, couple card (avatars, divider,
+/// "Mulai bersama" date + Ubah) and RUANG BERSAMA rows. Bottom nav comes from
+/// HomeShell — this screen must not add its own.
+class UsScreen extends ConsumerStatefulWidget {
   const UsScreen({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionProvider);
-    final couple = session.couple;
-    final date = couple?.relationshipStartDate;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kita'),
-        actions: [
-          IconButton(
-            tooltip: 'Pengaturan & privasi',
-            onPressed: () => context.push('/us/privacy'),
-            icon: const Icon(Icons.tune),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          PaperCard(
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: ProfileMedallion(
-                        name: session.user?.displayName ?? 'Kamu',
-                      ),
-                    ),
-                    Expanded(
-                      child: ProfileMedallion(
-                        name: couple?.partnerName ?? 'Pasangan',
-                        partner: true,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                const Divider(),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Mulai bersama',
-                            style: AppTypography.caption(context),
-                          ),
-                          Text(
-                            date == null
-                                ? 'Pilih tanggal'
-                                : DateFormat('d MMMM yyyy', 'id').format(date),
-                            style: AppTypography.h1(
-                              context,
-                            ).copyWith(fontSize: 25, color: AppColors.primary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _editStartDate(context, ref),
-                      icon: const Icon(Icons.edit_outlined, size: 14),
-                      label: const Text('Ubah'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const StationeryLabel('Ruang bersama'),
-          StationeryRow(
-            icon: Icons.people_outline,
-            title: 'Pasangan',
-            subtitle: couple?.partnerName ?? 'Belum terhubung',
-            onTap: () => context.push('/us/privacy'),
-          ),
-          StationeryRow(
-            icon: Icons.calendar_today_outlined,
-            title: 'Tanggal hubungan',
-            subtitle: date == null
-                ? 'Belum diatur'
-                : DateFormat('d MMMM yyyy', 'id').format(date),
-            onTap: () => _editStartDate(context, ref),
-          ),
-          StationeryRow(
-            icon: Icons.notifications_outlined,
-            title: 'Notifikasi',
-            subtitle: 'Surat, mood, kenangan & coretan',
-            onTap: () => context.push('/us/notifications'),
-          ),
-          const StationeryLabel('Akun & privasi'),
-          StationeryRow(
-            icon: Icons.person_outline,
-            title: 'Profil',
-            subtitle: session.user?.displayName,
-            onTap: () => context.push('/us/profile'),
-          ),
-          StationeryRow(
-            icon: Icons.lock_outline,
-            title: 'Pengaturan & privasi',
-            subtitle: 'Kelola akun dan ruang kalian',
-            onTap: () => context.push('/us/privacy'),
-          ),
-        ],
-      ),
-    );
-  }
 
-  void _editStartDate(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<UsScreen> createState() => _UsScreenState();
+}
+
+class _UsScreenState extends ConsumerState<UsScreen> {
+  bool _notificationsOn = true;
+  bool _previewOn = false;
+
+  Future<void> _editStartDate() async {
     final session = ref.read(sessionProvider);
     final initial = session.couple?.relationshipStartDate ?? DateTime.now();
     final picked = await showDatePicker(
@@ -134,5 +36,90 @@ class UsScreen extends ConsumerWidget {
     if (picked != null) {
       await ref.read(sessionProvider.notifier).setRelationshipStart(picked);
     }
+  }
+
+  String _handle(String? name) {
+    final base = (name ?? '').trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    return base.isEmpty ? '@kamu' : '@$base';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    final couple = session.couple;
+    final date = couple?.relationshipStartDate;
+    final dateText = date == null
+        ? 'Pilih tanggal'
+        : DateFormat('d MMMM yyyy', 'id').format(date);
+    final partnerName = couple?.partnerName ?? 'Raka';
+
+    return Scaffold(
+      backgroundColor: DuodleTheme.background,
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                DuodleTheme.pageMargin,
+                DuodleTheme.l,
+                DuodleTheme.pageMargin,
+                104,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Kita', style: DuodleTheme.h1),
+                  const SizedBox(height: DuodleTheme.l),
+                  // Couple card — background photo optional via UsCoverCard.
+                  UsCoverCard(
+                    name: session.user?.displayName ?? 'Kamu',
+                    handle: _handle(session.user?.displayName),
+                    partnerName: partnerName,
+                    partnerHandle: _handle(partnerName),
+                    dateText: dateText,
+                    onEditDate: _editStartDate,
+                  ),
+                  const SizedBox(height: DuodleTheme.l),
+                  Text('RUANG BERSAMA', style: DuodleTheme.sectionLabel),
+                  const SizedBox(height: DuodleTheme.s),
+                  SettingsCardTile(
+                    icon: Icons.link,
+                    title: 'Pasangan',
+                    subtitle: 'Terhubung sebagai ${_handle(partnerName)}',
+                    trailing: const TileChevron(),
+                    onTap: () => context.push('/us/privacy'),
+                  ),
+                  SettingsCardTile(
+                    icon: Icons.calendar_today_outlined,
+                    title: 'Tanggal hubungan',
+                    subtitle: dateText,
+                    trailing: const TileChevron(),
+                    onTap: _editStartDate,
+                  ),
+                  SettingsCardTile(
+                    icon: Icons.notifications_none,
+                    title: 'Notifikasi',
+                    subtitle: 'Hanya surat & mood',
+                    trailing: PaperToggle(
+                      value: _notificationsOn,
+                      onChanged: (v) => setState(() => _notificationsOn = v),
+                    ),
+                  ),
+                  SettingsCardTile(
+                    icon: Icons.chat_bubble_outline,
+                    title: 'Pratinjau di notifikasi',
+                    subtitle: 'Sembunyikan isi surat',
+                    trailing: PaperToggle(
+                      value: _previewOn,
+                      onChanged: (v) => setState(() => _previewOn = v),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

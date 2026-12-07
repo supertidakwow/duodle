@@ -31,7 +31,7 @@ class _JournalState extends State<Journal> {
   final album = Album();
   final drawings = <Drawing>[];
   Future<void> chooseMood() async {
-    final choice = await open<(String?, String)>(
+    final choice = await openDialog<(String?, String)>(
       context,
       MoodPage(mood, moodNote),
     );
@@ -239,7 +239,20 @@ class _MoodState extends State<MoodPage> {
   late String? selected = widget.initial;
   late String note = widget.note;
   @override
-  Widget build(BuildContext context) => PaperPage('Bagaimana harimu?', [
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: sheet,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: line),
+    ),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Bagaimana harimu?', style: script.copyWith(fontSize: 32)),
+          const SizedBox(height: 16),
     Wrap(
       spacing: 10,
       runSpacing: 8,
@@ -273,7 +286,10 @@ class _MoodState extends State<MoodPage> {
         onPressed: () => Navigator.pop(context, (null, '')),
         child: const Text('Hapus suasana hati'),
       ),
-  ]);
+        ],
+      ),
+    ),
+  );
 }
 
 class LettersPage extends StatefulWidget {

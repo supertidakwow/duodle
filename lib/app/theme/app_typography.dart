@@ -6,8 +6,8 @@ import 'app_colors.dart';
 /// Handwritten font only for short titles/accents — never body, input,
 /// error, pairing codes or security information.
 abstract final class AppTypography {
-  static const String display = 'Gaegu';
-  static const String body = 'GochiHand';
+  static const String display = 'GochiHand';
+  static const String body = 'Gaegu';
 
   /// Anniversary, emotional headlines — 36/44
   static TextStyle display1(BuildContext context) => TextStyle(
@@ -51,13 +51,7 @@ abstract final class AppTypography {
     color: AppColors.ink,
   );
 
-  /// CTA and forms — 16/22
-  static TextStyle buttonText(BuildContext context) => TextStyle(
-    fontFamily: body,
-    fontWeight: FontWeight.w700,
-    fontSize: 16,
-    height: 22 / 16,
-  );
+
 
   /// Dates and metadata — 12-13/18
   static TextStyle caption(BuildContext context) => TextStyle(

@@ -1,17 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
-import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_theme.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
-import '../../shared/widgets/doodle_button.dart';
 import 'mood_provider.dart';
 
-/// DS-05 Mood / F04 (P0): bottom sheet with 2D expressions, mood label,
-/// optional note, save and delete. Selection is not color-only
-/// (icon + text + selection indicator). Shows update time and
-/// "not shared yet" state.
+/// DS-05 Mood / F04 (P0): mood picker presented as a centered popup
+/// (per user preference) with the design's card grid, optional note,
+/// share status footnote, Hapus + Simpan actions. Selection is not
+/// color-only (icon + text + check badge).
 class MoodSheet extends ConsumerStatefulWidget {
   const MoodSheet({super.key});
 
@@ -28,8 +27,10 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
   void initState() {
     super.initState();
     final user = ref.read(sessionProvider).user;
-    final mine = ref.read(moodsProvider).where((m) => m.authorId == user?.id);
-    final existing = mine.isEmpty ? null : mine.first;
+    final existing = ref
+        .read(moodsProvider)
+        .where((m) => m.authorId == user?.id)
+        .firstOrNull;
     if (existing != null) {
       _selected = MoodCode.values
           .where((m) => m.name == existing.moodCode)
@@ -66,15 +67,19 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(sessionProvider).user;
+    final partner = ref.watch(
+      sessionProvider.select((s) => s.couple?.partnerName ?? 'Raka'),
+    );
+    final mine = ref
+        .watch(moodsProvider)
+        .where((m) => m.authorId == user?.id)
+        .firstOrNull;
+    final hasExisting = mine != null;
+
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          0,
-          AppSpacing.xl,
-          AppSpacing.xxl,
-        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,29 +89,33 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                 Expanded(
                   child: Text(
                     'Suasana hari ini',
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    style: TextStyle(
+                      fontFamily: DuodleTheme.fontDisplay,
+                      fontSize: 26,
+                      color: DuodleTheme.ink,
+                    ),
                   ),
                 ),
                 IconButton(
                   tooltip: 'Tutup',
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Icons.cancel_outlined,
+                      color: DuodleTheme.muted),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.l),
+            const SizedBox(height: DuodleTheme.m),
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: MediaQuery.textScalerOf(context).scale(1) > 1.3
-                  ? 0.8
-                  : 1.8,
-              mainAxisSpacing: AppSpacing.m,
-              crossAxisSpacing: AppSpacing.m,
+              childAspectRatio:
+                  MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 1.2 : 2.1,
+              mainAxisSpacing: DuodleTheme.m,
+              crossAxisSpacing: DuodleTheme.m,
               children: [
                 for (final mood in MoodCode.values)
-                  _MoodChip(
+                  _MoodCard(
                     mood: mood,
                     selected: _selected == mood,
                     onTap: () {
@@ -115,46 +124,79 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: AppSpacing.l),
+            const SizedBox(height: DuodleTheme.l),
+            Text('Catatan (opsional)', style: DuodleTheme.listSubtitle),
+            const SizedBox(height: DuodleTheme.xs),
             TextField(
               controller: _noteController,
               maxLines: 2,
+              maxLength: 280,
               decoration: const InputDecoration(
-                labelText: 'Catatan (opsional)',
-                hintText: 'Tambahkan sedikit cerita…',
+                counterText: '',
+                hintText: 'Hujan lagi di jalan kalian…',
               ),
             ),
-            const SizedBox(height: AppSpacing.xl),
-            DoodleButton(
-              label: 'Simpan',
-              expanded: true,
-              loading: _busy,
-              onPressed: (_selected == null || _busy) ? null : _save,
+            const SizedBox(height: DuodleTheme.s),
+            // Share status footnote (FR-08 author-only, no read pressure).
+            Row(
+              children: [
+                const Icon(Icons.lock_outline,
+                    size: 14, color: DuodleTheme.muted),
+                const SizedBox(width: DuodleTheme.xs),
+                Expanded(
+                  child: Text(
+                    hasExisting
+                        ? 'Dibagikan ke $partner · '
+                              '${DateFormat.Hm().format(mine.updatedAt ?? DateTime.now())}'
+                        : 'Belum dibagikan ke $partner',
+                    style: DuodleTheme.listSubtitle,
+                  ),
+                ),
+              ],
             ),
-            // Delete only when an own mood exists (FR-04).
-            if (_hasExistingOwnMood) ...[
-              const SizedBox(height: AppSpacing.m),
-              DoodleButton(
-                label: 'Hapus mood hari ini',
-                variant: DoodleButtonVariant.destructive,
-                onPressed: _busy ? null : _delete,
-              ),
-            ],
+            const SizedBox(height: DuodleTheme.m),
+            Row(
+              children: [
+                if (hasExisting)
+                  TextButton(
+                    onPressed: _busy ? null : _delete,
+                    style: TextButton.styleFrom(
+                      foregroundColor: DuodleTheme.primary,
+                    ),
+                    child: const Text('Hapus mood'),
+                  ),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: (_selected == null || _busy) ? null : _save,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: DuodleTheme.primary,
+                      foregroundColor: DuodleTheme.onPrimary,
+                    ),
+                    child: _busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: DuodleTheme.onPrimary,
+                            ),
+                          )
+                        : const Text('Simpan'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
-
-  bool get _hasExistingOwnMood {
-    final user = ref.read(sessionProvider).user;
-    return ref.read(moodsProvider).any((m) => m.authorId == user?.id);
-  }
 }
 
-/// MoodChip: icon + text + selection indicator; disabled when busy.
-class _MoodChip extends StatelessWidget {
-  const _MoodChip({
+/// Mood option card: vanilla paper when idle, terracotta when selected with
+/// a check badge — selection is never color-only.
+class _MoodCard extends StatelessWidget {
+  const _MoodCard({
     required this.mood,
     required this.selected,
     required this.onTap,
@@ -172,39 +214,51 @@ class _MoodChip extends StatelessWidget {
       label: mood.label,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppSpacing.chipRadius),
+        borderRadius: BorderRadius.circular(DuodleTheme.inputRadius),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           decoration: BoxDecoration(
-            color: selected ? AppColors.primary : AppColors.surfaceSecondary,
-            borderRadius: BorderRadius.circular(AppSpacing.chipRadius),
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.outlineDecorative,
-              width: selected ? 2 : 1,
-            ),
+            color: selected ? DuodleTheme.primary : DuodleTheme.vanilla,
+            borderRadius: BorderRadius.circular(DuodleTheme.inputRadius),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Stack(
             children: [
-              Icon(
-                mood.icon,
-                size: 28,
-                color: selected ? AppColors.onPrimary : AppColors.ink,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                mood.label,
-                style: TextStyle(
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                  color: selected ? AppColors.onPrimary : AppColors.ink,
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      mood.icon,
+                      size: 24,
+                      color: selected
+                          ? DuodleTheme.onPrimary
+                          : DuodleTheme.ink,
+                    ),
+                    const SizedBox(height: DuodleTheme.xs),
+                    Text(
+                      mood.label,
+                      style: TextStyle(
+                        fontFamily: DuodleTheme.fontBody,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: selected
+                            ? DuodleTheme.onPrimary
+                            : DuodleTheme.ink,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              // Selection indicator beyond color alone.
-              Icon(
-                selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                size: 16,
-                color: selected ? AppColors.onPrimary : AppColors.outline,
-              ),
+              if (selected)
+                const Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Icon(
+                    Icons.check_circle,
+                    size: 16,
+                    color: DuodleTheme.onPrimary,
+                  ),
+                ),
             ],
           ),
         ),
@@ -213,11 +267,34 @@ class _MoodChip extends StatelessWidget {
   }
 }
 
+/// Centered popup used by Home and Us (user preference over bottom sheet).
+class MoodDialog extends StatelessWidget {
+  const MoodDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: DuodleTheme.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: DuodleTheme.xl),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 360,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        child: const Padding(
+          padding: EdgeInsets.all(DuodleTheme.l),
+          child: MoodSheet(),
+        ),
+      ),
+    );
+  }
+}
+
 /// Entry action used by Home and Us.
 Future<void> showMoodSheet(BuildContext context) async {
-  await showModalBottomSheet<void>(
+  await showDialog<void>(
     context: context,
-    isScrollControlled: true,
-    builder: (sheetContext) => const MoodSheet(),
+    barrierDismissible: true,
+    builder: (dialogContext) => const MoodDialog(),
   );
 }
