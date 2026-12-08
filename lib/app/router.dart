@@ -2,146 +2,313 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'journal.dart';
-import 'memories.dart';
-import 'drawing.dart';
-import '../features/home/widget_preview_screen.dart';
-
+import '../core/config/feature_flags.dart';
 import '../core/session/session_controller.dart';
+import 'theme/app_theme.dart';
 import '../features/auth/auth_screens.dart';
+import '../features/doodle/doodle_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/letters/letters_screens.dart';
+import '../features/memories/memories_screens.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/pairing/pairing_screens.dart';
+import '../features/privacy/privacy_policy_screen.dart';
+import '../features/settings/settings_screens.dart';
+import '../features/unavailable_screen.dart';
+import '../features/us/bucket_list_screen.dart';
+import '../features/us/partner_screen.dart';
 import '../features/us/profile_screen.dart';
-import '../features/us/settings_screens.dart';
+import '../features/us/relationship_date_screen.dart';
 import '../features/us/us_screen.dart';
 
-final _albumProvider = Provider<Album>((ref) {
-  ref.watch(sessionProvider.select((s) => (s.user?.id, s.couple?.id)));
-  return Album();
-});
-final _drawingsProvider = Provider<List<Drawing>>((ref) {
-  ref.watch(sessionProvider.select((s) => (s.user?.id, s.couple?.id)));
-  return [];
-});
+/// SC-00 bootstrap: resolve session, membership and flags, then replace to
+/// the destination the guard picked (NAV-01). Never renders private content
+/// before the guard passes.
+class BootstrapScreen extends ConsumerStatefulWidget {
+  const BootstrapScreen({super.key});
 
-/// GoRouter per SRS section 2 (Riverpod + GoRouter).
-/// Auth and pairing guards: unauthenticated users land on onboarding;
-/// unpaired users land on pairing; private routes require an active room.
+  @override
+  ConsumerState<BootstrapScreen> createState() => _BootstrapScreenState();
+}
+
+class _BootstrapScreenState extends ConsumerState<BootstrapScreen> {
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resolve());
+  }
+
+  Future<void> _resolve() async {
+    try {
+      await ref.read(sessionProvider.notifier).bootstrap();
+    } catch (_) {
+      // NAV-01: a network error is not a logout; offer a retry instead.
+      if (mounted) setState(() => _failed = true);
+      return;
+    }
+    if (mounted) context.replace(_bootstrapTarget(ref.read(sessionProvider)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: DuodleTheme.background,
+        body: Center(
+          child: _failed
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Koneksi gagal.'),
+                    const SizedBox(height: DuodleTheme.m),
+                    FilledButton(
+                      onPressed: () {
+                        setState(() => _failed = false);
+                        _resolve();
+                      },
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                )
+              : const CircularProgressIndicator(
+                  color: DuodleTheme.primary,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+String _bootstrapTarget(SessionState session) {
+  if (session.phase != SessionPhase.authenticated) {
+    return session.user == null ? '/onboarding' : '/auth/login';
+  }
+  if (session.isPaired) return '/home';
+  // Pending invite that has not been joined → resume SC-07.
+  return session.pendingInvite != null ? '/pairing/invite' : '/pairing';
+}
+
+/// GoRouter per SRS §2 and the v0.3 navigation contract.
+///
+/// * `StatefulShellRoute.indexedStack` keeps the four tab roots alive with
+///   their scroll position and selection (NAV-02).
+/// * Detail, editor, profile, settings, camera and canvas routes live
+///   OUTSIDE the shell so the navbar is never shown over them (NAV-10).
+/// * The session listenable re-runs the guard after login, pairing, unpair
+///   and logout; screens no longer hardcode those destinations (NAV-01/06).
 GoRouter buildRouter(Ref ref) {
+  final refresh = ref.read(sessionRefreshProvider);
   return GoRouter(
-    initialLocation: '/onboarding',
+    initialLocation: '/',
+    refreshListenable: refresh,
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
+      final flags = ref.read(featureFlagsProvider);
       final path = state.uri.path;
-      if (path == '/contoh') return null;
+
+      // The bootstrap route resolves its own target after GET /me.
+      if (path == '/') return null;
+
       final isPublic =
           path == '/onboarding' ||
-          path == '/login' ||
-          path == '/register' ||
-          path.startsWith('/pairing');
+          path.startsWith('/auth') ||
+          path == '/privacy-policy' ||
+          path.startsWith('/pairing') ||
+          path == '/unavailable';
 
       if (session.phase != SessionPhase.authenticated) {
         return isPublic ? null : '/onboarding';
       }
-      // Authenticated but not paired: allow pairing and auth screens only.
+      // Authenticated but unpaired: only pairing + account/auth exits.
       if (!session.isPaired) {
-        return isPublic ? null : '/pairing';
+        return isPublic || path == '/profile' ? null : '/pairing';
       }
-      // Paused: authenticated+paired users skip onboarding/auth/pairing.
-      if (path == '/onboarding' || path == '/login' || path == '/register') {
+      // Paired: guest/pairing screens are not part of the room IA.
+      if (path == '/onboarding' ||
+          path.startsWith('/auth') ||
+          path.startsWith('/pairing')) {
         return '/home';
+      }
+      // NAV-07: guarded features must not be reachable by direct URL.
+      if ((path.startsWith('/us/places') && !flags.places) ||
+          (path.startsWith('/settings/widgets') && !flags.homeWidget) ||
+          (path.startsWith('/settings/export') && !flags.dataExport)) {
+        return '/unavailable';
       }
       return null;
     },
     routes: [
-      GoRoute(path: '/contoh', builder: (_, _) => const Journal()),
+      GoRoute(path: '/', builder: (_, _) => const BootstrapScreen()),
       GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
       ),
-      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
-        path: '/register',
+        path: '/privacy-policy',
+        builder: (context, state) => const PrivacyPolicyScreen(),
+      ),
+      GoRoute(
+        path: '/auth/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/auth/register',
         builder: (context, state) => const RegisterScreen(),
       ),
+      // SC-03V: shown after signup when email verification is enabled.
+      GoRoute(
+        path: '/auth/verify',
+        builder: (context, state) => const VerifyEmailScreen(),
+      ),
+      GoRoute(
+        path: '/auth/forgot',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/unavailable',
+        builder: (context, state) => const UnavailableScreen(),
+      ),
+      // ── Pairing (no navbar before the room is active — NAV-10) ──────────
       GoRoute(
         path: '/pairing',
         builder: (context, state) => const PairingScreen(),
-        routes: [
-          GoRoute(
-            path: 'enter',
-            builder: (context, state) => const EnterCodeScreen(),
-          ),
-        ],
       ),
       GoRoute(
-        path: '/widget-preview',
-        builder: (_, _) => const WidgetPreviewScreen(),
+        path: '/pairing/invite',
+        builder: (context, state) => const CreateInviteScreen(),
       ),
-      ShellRoute(
-        builder: (context, state, child) => HomeShell(
-          location: state.uri.path,
-          child: Column(
-            children: [
-              const OfflineBanner(),
-              Expanded(child: child),
-            ],
-          ),
-        ),
-        routes: [
-          GoRoute(
-            path: '/letters',
-            builder: (context, state) => const LettersScreen(),
+      GoRoute(
+        path: '/pairing/join',
+        builder: (context, state) => const EnterCodeScreen(),
+      ),
+      GoRoute(
+        path: '/pairing/confirm',
+        builder: (context, state) =>
+            PairingConfirmScreen(inviterName: state.uri.queryParameters['from'] ?? ''),
+      ),
+      // ── Account exits reachable while unpaired (SC-06 → SC-35) ──────────
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      // ── Room: four persistent branches (NAV-02) ─────────────────────────
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) =>
+            HomeShell(shell: shell, location: state.uri.path),
+        branches: [
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'compose',
-                builder: (context, state) => const ComposeLetterScreen(),
-              ),
-              GoRoute(
-                path: ':id',
-                builder: (context, state) =>
-                    LetterDetailScreen(letterId: state.pathParameters['id']!),
+                path: '/home',
+                builder: (context, state) => const HomeScreen(),
               ),
             ],
           ),
-          GoRoute(
-            path: '/memories',
-            builder: (_, _) => Memories(ref.read(_albumProvider)),
-          ),
-          GoRoute(
-            path: '/doodle',
-            builder: (_, _) => DoodleGallery(ref.read(_drawingsProvider)),
-          ),
-          GoRoute(
-            path: '/home',
-            builder: (context, state) => const HomeScreen(),
-          ),
-          GoRoute(
-            path: '/us',
-            builder: (context, state) => const UsScreen(),
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'profile',
-                builder: (context, state) => const ProfileScreen(),
+                path: '/memories',
+                builder: (context, state) => const MemoriesScreen(),
+                routes: [
+                  // Kalender is a subview of Kenangan and keeps the navbar
+                  // (contract: "Navbar tampil di root dan Kalender").
+                  GoRoute(
+                    path: 'calendar',
+                    builder: (context, state) => const CalendarScreen(),
+                  ),
+                ],
               ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
               GoRoute(
-                path: 'notifications',
-                builder: (context, state) => const NotificationsScreen(),
+                path: '/letters',
+                builder: (context, state) => const LettersScreen(),
               ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
               GoRoute(
-                path: 'privacy',
-                builder: (context, state) => const PrivacyScreen(),
+                path: '/us',
+                builder: (context, state) => const UsScreen(),
               ),
             ],
           ),
         ],
       ),
+      // ── Room surfaces WITHOUT navbar (contract: detail, editor, profil,
+      //    settings, bucket list, kamera dan kanvas) ────────────────────────
+      GoRoute(
+        path: '/letters/new',
+        builder: (context, state) =>
+            ComposeLetterScreen(fallback: state.uri.queryParameters['from']),
+      ),
+      GoRoute(
+        path: '/letters/:id',
+        builder: (context, state) =>
+            LetterDetailScreen(letterId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/memories/source',
+        builder: (context, state) => const MemorySourceSheetRoute(),
+      ),
+      GoRoute(
+        path: '/memories/new',
+        builder: (context, state) => const AddMemoryScreen(),
+      ),
+      GoRoute(
+        path: '/memories/:id',
+        builder: (context, state) =>
+            MemoryDetailScreen(memoryId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/memories/calendar/event',
+        builder: (context, state) =>
+            EventEditorScreen(eventId: state.uri.queryParameters['id']),
+      ),
+      GoRoute(
+        path: '/doodle',
+        builder: (context, state) =>
+            DoodleCanvasScreen(returnTo: state.uri.queryParameters['return']),
+      ),
+      GoRoute(
+        path: '/doodles',
+        builder: (context, state) =>
+            DoodleGalleryScreen(returnTo: state.uri.queryParameters['return']),
+      ),
+      GoRoute(
+        path: '/doodles/:id',
+        builder: (context, state) =>
+            DoodleDetailScreen(doodleId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/us/bucket-list',
+        builder: (context, state) => const BucketListScreen(),
+      ),
+      GoRoute(
+        path: '/us/relationship-date',
+        builder: (context, state) => const RelationshipDateScreen(),
+      ),
+      GoRoute(
+        path: '/us/partner',
+        builder: (context, state) => const PartnerScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/settings/storage',
+        builder: (context, state) => const StorageScreen(),
+      ),
     ],
-    errorBuilder: (context, state) =>
-        const Scaffold(body: Center(child: Text('Halaman tidak ditemukan.'))),
+    errorBuilder: (context, state) => const UnavailableScreen(),
   );
 }
 

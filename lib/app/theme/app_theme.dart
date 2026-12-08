@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
+import 'app_spacing.dart';
+
+export 'app_spacing.dart' show AppSpacing;
 
 /// Material 3 foundation customized with the Warm Doodle Scrapbook tokens.
 /// Widgets consume tokens via the theme, never hardcoded colors per page.
@@ -41,8 +44,8 @@ ThemeData buildAppTheme() {
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontFamily: 'GochiHand',
-        fontSize: 28,
-        fontWeight: FontWeight.w600,
+        fontSize: 26,
+        fontWeight: FontWeight.w400,
         color: AppColors.ink,
       ),
     ),
@@ -63,7 +66,7 @@ ThemeData buildAppTheme() {
         (states) => TextStyle(
           fontFamily: 'Gaegu',
           fontWeight: FontWeight.w700,
-          fontSize: 12,
+          fontSize: 14,
           color: states.contains(WidgetState.selected)
               ? AppColors.primary
               : AppColors.inkMuted,
@@ -101,6 +104,7 @@ ThemeData buildAppTheme() {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.primary,
+        minimumSize: const Size(0, AppSpacing.minTouchTarget),
         textStyle: const TextStyle(
           fontFamily: 'Gaegu',
           fontWeight: FontWeight.w700,
@@ -118,20 +122,28 @@ ThemeData buildAppTheme() {
         vertical: AppSpacing.m,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
         borderSide: const BorderSide(color: AppColors.outlineDecorative),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
         borderSide: const BorderSide(color: AppColors.outlineDecorative),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
         borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
         borderSide: const BorderSide(color: AppColors.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+        borderSide: const BorderSide(color: AppColors.outlineDecorative),
       ),
     ),
     dividerTheme: const DividerThemeData(
@@ -166,39 +178,18 @@ ThemeData buildAppTheme() {
   );
 }
 
-/// Spacing and shape constants re-exported here for convenience.
-abstract final class AppSpacing {
-  static const double xs = 4;
-  static const double s = 8;
-  static const double m = 12;
-  static const double l = 16;
-  static const double xl = 24;
-  static const double xxl = 32;
-  static const double xxxl = 48;
-  static const double pageMargin = 20;
-  static const double chipRadius = 8;
-  static const double inputRadius = 12;
-  static const double cardRadius = 16;
-  static const double minTouchTarget = 48;
-}
-
-const paper = Color(0xfffff8ee);
-const sheet = Color(0xfffffcf6);
-const ink = Color(0xff382d28);
-const muted = Color(0xff705d50);
-const clay = Color(0xffa34e37);
-const line = Color(0xffdbc8b4);
-const sage = Color(0xffcbd3b1);
-const blush = Color(0xffedc3ac);
-const honey = Color(0xffefce84);
-const script = TextStyle(fontFamily: 'GochiHand', color: ink, height: 1.05);
-
+/// Spacing and shape tokens live in `app_spacing.dart` (single source),
+/// re-exported here so existing imports keep working.
 
 /// Single reusable theme class for every dart file (PRD-Design section 4
 /// tokens). Widgets consume these tokens, never hardcoded values.
 abstract final class DuodleTheme {
   // Fonts
   static const String fontDisplay = 'GochiHand';
+
+  /// Pairing codes, errors and security text use the system monospace
+  /// fallback (PRD-Design §4.2) — never the handwritten display face.
+  static const String fontMono = 'monospace';
   static const String fontBody = 'Gaegu';
 
   // Colors
@@ -212,7 +203,7 @@ abstract final class DuodleTheme {
   static const Color primary = clay;
   static const Color onPrimary = Color(0xFFFFFFFF);
   static const Color peach = Color(0xFFEAB49B);
-  static const Color honey = Color(0xFFEFCE84);
+  static const Color honey = Color(0xFFEBC47D);
   static const Color olive = Color(0xFFB5B89A);
   static const Color sage = Color(0xFFCBD3B1);
   static const Color blush = Color(0xFFEDC3AC);
@@ -254,57 +245,89 @@ abstract final class DuodleTheme {
   static const SizedBox gap = SizedBox(height: l);
   static const SizedBox smallGap = SizedBox(height: s);
 
-  // Text styles
+  // Text styles — scale from PRD-Design §4.2 / `01 Foundations`.
   static const TextStyle script = TextStyle(
     fontFamily: fontDisplay,
     color: ink,
     height: 1.05,
   );
+
+  /// Display · Gochi Hand 36/44 — anniversary, counter, headline.
   static const TextStyle display1 = TextStyle(
     fontFamily: fontDisplay,
     fontSize: 36,
     height: 44 / 36,
     color: ink,
   );
+
+  /// Heading 1 · Gochi Hand 30/40 — page title.
   static const TextStyle h1 = TextStyle(
     fontFamily: fontDisplay,
     fontSize: 30,
-    height: 38 / 30,
+    height: 40 / 30,
     color: ink,
   );
+
+  /// Heading 2 · Gaegu Bold 22/30 — section title.
   static const TextStyle h2 = TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.w700,
     fontSize: 22,
-    height: 28 / 22,
+    height: 30 / 22,
     color: ink,
   );
+
+  /// Title · Gaegu Bold 18/26 — item and card titles.
   static const TextStyle title = TextStyle(
     fontFamily: fontBody,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     fontSize: 18,
-    height: 24 / 18,
+    height: 26 / 18,
     color: ink,
   );
+
+  /// Body · Gaegu Regular 16/26 — letters, descriptions, forms.
   static const TextStyle body = TextStyle(
     fontFamily: fontBody,
     fontSize: 16,
-    height: 24 / 16,
+    height: 26 / 16,
     color: ink,
   );
-  static const TextStyle caption = TextStyle(
-    fontFamily: fontBody,
-    fontWeight: FontWeight.w600,
-    fontSize: 12.5,
-    height: 18 / 12.5,
-    color: muted,
-  );
+
+  /// Button · Gaegu Bold 16/24.
   static const TextStyle button = TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.w700,
     fontSize: 16,
-    height: 22 / 16,
+    height: 24 / 16,
+    color: onPrimary,
   );
+
+  /// Navigation · Gaegu Bold 14/20 — bottom bar labels.
+  static const TextStyle navigation = TextStyle(
+    fontFamily: fontBody,
+    fontWeight: FontWeight.w700,
+    fontSize: 14,
+    height: 20 / 14,
+  );
+
+  /// Caption · Gaegu Bold 13/20 — dates and metadata.
+  static const TextStyle caption = TextStyle(
+    fontFamily: fontBody,
+    fontWeight: FontWeight.w700,
+    fontSize: 13,
+    height: 20 / 13,
+    color: muted,
+  );
+
+  /// Code / sensitive text · system monospace 16/24.
+  static const TextStyle mono = TextStyle(
+    fontFamily: fontMono,
+    fontSize: 16,
+    height: 24 / 16,
+    color: ink,
+  );
+
   static const TextStyle listTitle = TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.bold,
@@ -313,13 +336,13 @@ abstract final class DuodleTheme {
   );
   static const TextStyle listSubtitle = TextStyle(
     fontFamily: fontBody,
-    fontSize: 11,
+    fontSize: 12,
     color: muted,
   );
   static const TextStyle sectionLabel = TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.bold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1,
     color: muted,
   );
@@ -328,3 +351,13 @@ abstract final class DuodleTheme {
 /// Legacy global aliases used by existing code.
 const gap = DuodleTheme.gap;
 const smallGap = DuodleTheme.smallGap;
+const paper = DuodleTheme.paper;
+const sheet = DuodleTheme.sheet;
+const ink = DuodleTheme.ink;
+const muted = DuodleTheme.muted;
+const clay = DuodleTheme.clay;
+const line = DuodleTheme.line;
+const sage = DuodleTheme.sage;
+const blush = DuodleTheme.blush;
+const honey = DuodleTheme.honey;
+const script = DuodleTheme.script;

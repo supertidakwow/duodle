@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:duodle/app/theme/app_theme.dart';
 import 'package:duodle/app/memories.dart';
@@ -24,9 +25,48 @@ import 'package:duodle/core/session/session_controller.dart';
 import 'package:duodle/core/data/mock_backend.dart';
 
 class _Session extends SessionController {
-  _Session(super.backend, SessionState initial) {
+  _Session(super.backend, super.refresh, SessionState initial) {
     state = initial;
   }
+}
+/// Wraps a page in the real router shell so the bottom nav renders exactly
+/// as in the app; standalone pages stay untouched.
+Widget _wrapWithShell(String key, Widget page) {
+  const shellPages = {'04-home', '06-letters', '06-detail', '06-compose',
+      '07-us', '08-settings', '08-notifications', '17-profile', '09-memories',
+      '14-gallery'};
+  if (!shellPages.contains(key)) return page;
+  final router = GoRouter(
+    initialLocation: '/_test',
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => HomeShell(
+          shell: shell,
+          location: switch (key) {
+            '04-home' => '/home',
+            '06-letters' || '06-detail' || '06-compose' => '/letters',
+            '07-us' ||
+            '08-settings' ||
+            '08-notifications' ||
+            '17-profile' => '/us',
+            '09-memories' => '/memories',
+            _ => '/doodle',
+          },
+        ),
+        branches: [
+          for (final path in ['/_test', '/_branch-1', '/_branch-2', '/_branch-3'])
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: path, builder: (_, _) => page),
+              ],
+            ),
+        ],
+      ),
+    ],
+  );
+  return MaterialApp.router(
+    routerConfig: router,
+  );
 }
 
 void main() {
@@ -34,7 +74,7 @@ void main() {
     tester,
   ) async {
     final backend = MockBackend();
-    final session = SessionController(backend);
+    final session = SessionController(backend, SessionRefresh());
     await tester.runAsync(() async {
       await session.register(
         email: 'layout-test@duodle.test',
@@ -107,7 +147,11 @@ void main() {
             key: UniqueKey(),
             overrides: [
               sessionProvider.overrideWith(
-                (ref) => _Session(backend, session.state),
+                (ref) => _Session(
+                  backend,
+                  SessionRefresh(),
+                  session.state,
+                ),
               ),
             ],
             child: RepaintBoundary(
@@ -124,26 +168,10 @@ void main() {
                   ),
                   child: child!,
                 ),
-                home: switch (page.key) {
-                  '04-home' => HomeShell(location: '/home', child: page.value),
-                  '06-letters' || '06-detail' || '06-compose' => HomeShell(
-                    location: '/letters',
-                    child: page.value,
-                  ),
-                  '07-us' ||
-                  '08-settings' ||
-                  '08-notifications' ||
-                  '17-profile' => HomeShell(location: '/us', child: page.value),
-                  '09-memories' => HomeShell(
-                    location: '/memories',
-                    child: page.value,
-                  ),
-                  '14-gallery' => HomeShell(
-                    location: '/doodle',
-                    child: page.value,
-                  ),
-                  _ => page.value,
-                },
+                home: _wrapWithShell(
+                  page.key,
+                  page.value,
+                ),
               ),
             ),
           ),

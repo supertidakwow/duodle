@@ -1,17 +1,15 @@
 import 'dart:async';
+import 'dart:math';
+import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:material_ui/material_ui.dart' show Icons, Offset;
 
 import 'models.dart';
 
-/// In-memory mock backend implementing the P0 business rules.
+/// In-memory mock backend implementing the P0/P1 business rules.
 /// Real implementation (Supabase + Cloudflare Worker) follows SRS section 2;
 /// this seam is the repository abstraction required by NFR-10.
 class MockBackend {
-  void updateProfile(UserProfile user) {
-    if (_users.containsKey(user.id)) _users[user.id] = user;
-  }
-
   factory MockBackend() => _instance;
   MockBackend._internal();
   static final MockBackend _instance = MockBackend._internal();
@@ -25,8 +23,26 @@ class MockBackend {
   final Map<String, Set<NotificationCategory>> _prefs = {};
   final Map<String, String> _passwords = {}; // email -> password
 
+  // P1 stores (F08–F11).
+  final Map<String, Memory> _memories = {};
+  final Map<String, CalendarEvent> _events = {};
+  final Map<String, BucketItem> _bucket = {};
+  final Map<String, Doodle> _doodles = {};
+
+  /// FR-29 / SC-17: per-account preference flags.
+  bool moodVisible = true;
+  bool notificationPreview = false;
+  bool vibration = true;
+
+  /// SC-37: app lock is a LOCAL setting (never a server field).
+  bool appLockEnabled = false;
+
   int _seq = 0;
   String _nextId() => 'id-${++_seq}-${DateTime.now().microsecondsSinceEpoch}';
+
+  void updateProfile(UserProfile user) {
+    if (_users.containsKey(user.id)) _users[user.id] = user;
+  }
 
   // ── F01: auth ──────────────────────────────────────────────────────────────
 
@@ -45,6 +61,7 @@ class MockBackend {
       id: _nextId(),
       displayName: displayName.trim(),
       email: normalized,
+      username: _handleFor(displayName),
       avatarColor: _seq % 4,
     );
     _users[user.id] = user;
@@ -60,10 +77,7 @@ class MockBackend {
     final normalized = email.trim().toLowerCase();
     if (_passwords[normalized] != password) {
       // FR-01: do not leak account existence.
-      throw AuthException(
-        'INVALID_CREDENTIALS',
-        'Email atau kata sandi salah.',
-      );
+      throw AuthException('INVALID_CREDENTIALS', 'Email atau kata sandi salah.');
     }
     return _users.values.firstWhere((u) => u.email == normalized);
   }
@@ -71,6 +85,31 @@ class MockBackend {
   Future<void> resetPassword(String email) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     // In the real backend this sends an email via Supabase Auth.
+  }
+
+  /// SC-35: change password requires the current one (reauth).
+  Future<void> changePassword({
+    required String email,
+    required String current,
+    required String next,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final normalized = email.trim().toLowerCase();
+    if (_passwords[normalized] != current) {
+      throw AuthException('INVALID_CREDENTIALS', 'Kata sandi salah.');
+    }
+    if (next.length < 8) {
+      throw ValidationException('WEAK_PASSWORD', 'Minimal 8 karakter.');
+    }
+    _passwords[normalized] = next;
+  }
+
+  String _handleFor(String name) {
+    final base = name
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    return base.isEmpty ? 'kamu' : base;
   }
 
   // ── F02: pairing ───────────────────────────────────────────────────────────
@@ -85,6 +124,12 @@ class MockBackend {
         'Kamu sudah terhubung dengan pasangan.',
       );
     }
+    // Any earlier live invite for this creator is superseded.
+    for (final invite in _invites.values) {
+      if (invite.creatorId == creator.id && !invite.consumed) {
+        invite.revoked = true;
+      }
+    }
     final code = _generateCode();
     _invites[code] = _Invite(
       code: code,
@@ -94,31 +139,51 @@ class MockBackend {
     return InviteInfo(code: code, expiresAt: _invites[code]!.expiresAt);
   }
 
-  /// Usulan 8-character code, digits are distinguishable.
+  /// FR-02 / SRS §7.7: 6-character code from an unambiguous alphabet.
   String _generateCode() {
-    const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    final r = DateTime.now().microsecondsSinceEpoch;
-    return List.generate(8, (i) => chars[(r >> (i * 3)) % chars.length]).join();
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rng = Random.secure();
+    return List.generate(6, (_) => chars[rng.nextInt(chars.length)]).join();
+  }
+
+  /// SC-07 resume: the creator's still-valid invite, if any.
+  InviteInfo? pendingInviteOf(String userId) {
+    for (final invite in _invites.values) {
+      if (invite.creatorId != userId) continue;
+      if (invite.consumed || invite.revoked) continue;
+      if (DateTime.now().isAfter(invite.expiresAt)) continue;
+      return InviteInfo(code: invite.code, expiresAt: invite.expiresAt);
+    }
+    return null;
   }
 
   /// FR-03: minimal inviter identity before accepting.
   Future<InvitePreview> previewInvite(String code) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    final invite = _invites[code.trim().toUpperCase()];
+    final invite = _invites[_normalize(code)];
     if (invite == null) {
-      throw PairingException(
-        'INVALID_CODE',
-        'Kode tidak ditemukan. Periksa kembali.',
-      );
+      throw PairingException('INVALID_CODE', 'Kode tidak ditemukan. Periksa kembali.');
     }
     if (DateTime.now().isAfter(invite.expiresAt)) {
       throw PairingException(
         'PAIRING_EXPIRED',
-        'Kode ini sudah kedaluwarsa. Minta kode baru.',
+        'Kode pairing berumur 15 menit. Minta kode baru ke pengundang, lalu coba lagi.',
       );
     }
     if (invite.revoked) {
       throw PairingException('REVOKED', 'Undangan ini sudah dibatalkan.');
+    }
+    if (invite.consumed) {
+      throw PairingException(
+        'USED_OR_REVOKED',
+        'Kode ini sudah dipakai. Minta kode baru ke pengundang.',
+      );
+    }
+    if (_activeCoupleOf(invite.creatorId) != null) {
+      throw PairingException(
+        'CREATOR_PAIRED',
+        'Pengundang sudah terhubung dengan orang lain.',
+      );
     }
     final inviter = _users[invite.creatorId]!;
     return InvitePreview(
@@ -133,7 +198,7 @@ class MockBackend {
     required String code,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
-    final invite = _invites[code.trim().toUpperCase()];
+    final invite = _invites[_normalize(code)];
     if (invite == null) {
       throw PairingException('INVALID_CODE', 'Kode tidak ditemukan.');
     }
@@ -198,11 +263,14 @@ class MockBackend {
   }
 
   void cancelInvite(String code, String creatorId) {
-    final invite = _invites[code];
+    final invite = _invites[_normalize(code)];
     if (invite != null && invite.creatorId == creatorId) {
       invite.revoked = true;
     }
   }
+
+  String _normalize(String code) =>
+      code.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
 
   Couple? _activeCoupleOf(String userId) {
     final c = _couples[userId];
@@ -213,6 +281,8 @@ class MockBackend {
   // ── F03: dashboard ─────────────────────────────────────────────────────────
 
   Couple? coupleOf(String userId) => _activeCoupleOf(userId);
+
+  UserProfile? userOf(String userId) => _users[userId];
 
   /// FR-07: calendar-day counter, start day = day 0, same relationship timezone.
   int daysTogether(Couple couple) {
@@ -333,12 +403,20 @@ class MockBackend {
   /// Returns letters of this couple, newest first, excluding deleted-by-sender.
   List<Letter> lettersOf(Couple couple) {
     final list = _letters[couple.id] ?? const <Letter>[];
-    final sorted = [...list]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final sorted = [...list]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return sorted;
   }
 
-  /// BR-03: only the sender may delete; no edit after send.
+  Letter? letterById(String letterId) {
+    for (final list in _letters.values) {
+      for (final l in list) {
+        if (l.id == letterId) return l;
+      }
+    }
+    return null;
+  }
+
+  /// BR-03: only the sender may delete; letters are never edited.
   Future<void> deleteLetter({
     required UserProfile user,
     required String letterId,
@@ -361,6 +439,7 @@ class MockBackend {
             createdAt: list[i].createdAt,
             status: list[i].status,
             read: true,
+            operationUuid: list[i].operationUuid,
           );
         }
       }
@@ -382,6 +461,294 @@ class MockBackend {
       () => {...NotificationCategory.values},
     );
     enabled ? prefs.add(category) : prefs.remove(category);
+  }
+
+  // ── F08: memories ──────────────────────────────────────────────────────────
+
+  List<Memory> memoriesOf(Couple couple) {
+    final list = _memories.values
+        .where((m) => m.coupleId == couple.id)
+        .toList()
+      ..sort((a, b) => b.memoryDate.compareTo(a.memoryDate));
+    return list;
+  }
+
+  Memory? memoryById(String id) => _memories[id];
+
+  /// FR-26: 0–10 photos; a note-only memory must carry text or a title.
+  Future<Memory> addMemory({
+    required UserProfile author,
+    required Couple couple,
+    required DateTime memoryDate,
+    String? title,
+    String? caption,
+    List<Uint8List> photos = const [],
+    List<String> tags = const [],
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (photos.length > 10) {
+      throw ValidationException('TOO_MANY_PHOTOS', 'Maksimal 10 foto per kenangan.');
+    }
+    final hasText = (title?.trim().isNotEmpty ?? false) ||
+        (caption?.trim().isNotEmpty ?? false);
+    if (photos.isEmpty && !hasText) {
+      throw ValidationException(
+        'EMPTY_MEMORY',
+        'Kenangan tanpa foto perlu berisi catatan atau judul.',
+      );
+    }
+    final memory = Memory(
+      id: _nextId(),
+      coupleId: couple.id,
+      authorId: author.id,
+      authorName: author.displayName,
+      memoryDate: memoryDate,
+      photos: photos,
+      title: title?.trim(),
+      caption: caption?.trim(),
+      tags: tags,
+    );
+    _memories[memory.id] = memory;
+    return memory;
+  }
+
+  /// BR-03: only the author may edit or delete.
+  Future<Memory> updateMemory({
+    required UserProfile user,
+    required String memoryId,
+    required int expectedVersion,
+    DateTime? memoryDate,
+    String? title,
+    String? caption,
+    List<Uint8List>? photos,
+    List<String>? tags,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final current = _memories[memoryId];
+    if (current == null) throw NotFoundException('KENANGAN', 'Kenangan tidak ditemukan.');
+    if (current.authorId != user.id) {
+      throw ForbiddenException('Hanya pembuat yang dapat mengubah kenangan.');
+    }
+    if (current.version != expectedVersion) {
+      throw ConflictException('Kenangan sudah berubah. Muat ulang lalu coba lagi.');
+    }
+    final nextPhotos = photos ?? current.photos;
+    if (nextPhotos.length > 10) {
+      throw ValidationException('TOO_MANY_PHOTOS', 'Maksimal 10 foto per kenangan.');
+    }
+    final updated = Memory(
+      id: current.id,
+      coupleId: current.coupleId,
+      authorId: current.authorId,
+      authorName: current.authorName,
+      memoryDate: memoryDate ?? current.memoryDate,
+      photos: nextPhotos,
+      title: title ?? current.title,
+      caption: caption ?? current.caption,
+      tags: tags ?? current.tags,
+      version: current.version + 1,
+    );
+    _memories[memoryId] = updated;
+    return updated;
+  }
+
+  Future<void> deleteMemory({
+    required UserProfile user,
+    required String memoryId,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final current = _memories[memoryId];
+    if (current == null) return;
+    if (current.authorId != user.id) {
+      throw ForbiddenException('Hanya pembuat yang dapat menghapus kenangan.');
+    }
+    _memories.remove(memoryId);
+  }
+
+  // ── F09: calendar ──────────────────────────────────────────────────────────
+
+  List<CalendarEvent> eventsOf(Couple couple) {
+    final list = _events.values.where((e) => e.coupleId == couple.id).toList()
+      ..sort((a, b) => a.localDate.compareTo(b.localDate));
+    return list;
+  }
+
+  CalendarEvent? eventById(String id) => _events[id];
+
+  /// FR-16: shared agenda CRUD; all-day uses a date, timed uses an instant.
+  Future<CalendarEvent> upsertEvent({
+    required UserProfile author,
+    required Couple couple,
+    required String title,
+    required DateTime localDate,
+    String? note,
+    TimeOfDayValue? startTime,
+    DateTime? reminderAt,
+    String? eventId,
+    int? expectedVersion,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (title.trim().isEmpty) {
+      throw ValidationException('EMPTY_TITLE', 'Judul agenda wajib diisi.');
+    }
+    if (eventId != null) {
+      final current = _events[eventId];
+      if (current == null) throw NotFoundException('AGENDA', 'Agenda tidak ditemukan.');
+      if (expectedVersion != null && current.version != expectedVersion) {
+        throw ConflictException('Agenda sudah berubah. Muat ulang lalu coba lagi.');
+      }
+      final updated = CalendarEvent(
+        id: current.id,
+        coupleId: current.coupleId,
+        authorId: current.authorId,
+        title: title.trim(),
+        localDate: localDate,
+        note: note?.trim(),
+        startTime: startTime,
+        allDay: startTime == null,
+        reminderAt: reminderAt,
+        version: current.version + 1,
+      );
+      _events[eventId] = updated;
+      return updated;
+    }
+    final event = CalendarEvent(
+      id: _nextId(),
+      coupleId: couple.id,
+      authorId: author.id,
+      title: title.trim(),
+      localDate: localDate,
+      note: note?.trim(),
+      startTime: startTime,
+      allDay: startTime == null,
+      reminderAt: reminderAt,
+    );
+    _events[event.id] = event;
+    return event;
+  }
+
+  Future<void> deleteEvent({required String eventId}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    _events.remove(eventId);
+  }
+
+  // ── F10: bucket list ───────────────────────────────────────────────────────
+
+  List<BucketItem> bucketItemsOf(Couple couple) =>
+      _bucket.values.where((b) => b.coupleId == couple.id).toList();
+
+  BucketItem? bucketById(String id) => _bucket[id];
+
+  /// FR-17: both members may add, complete, edit and delete.
+  Future<BucketItem> addBucketItem({
+    required UserProfile author,
+    required Couple couple,
+    required String title,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (title.trim().isEmpty) {
+      throw ValidationException('EMPTY_TITLE', 'Judul impian wajib diisi.');
+    }
+    final item = BucketItem(
+      id: _nextId(),
+      coupleId: couple.id,
+      authorId: author.id,
+      title: title.trim(),
+    );
+    _bucket[item.id] = item;
+    return item;
+  }
+
+  Future<BucketItem> updateBucketItem({
+    required String itemId,
+    required int expectedVersion,
+    String? title,
+    bool? completed,
+    String? completedBy,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final current = _bucket[itemId];
+    if (current == null) throw NotFoundException('IMPIAN', 'Impian tidak ditemukan.');
+    if (current.version != expectedVersion) {
+      throw ConflictException('Impian sudah berubah. Muat ulang lalu coba lagi.');
+    }
+    final updated = BucketItem(
+      id: current.id,
+      coupleId: current.coupleId,
+      authorId: current.authorId,
+      title: (title ?? current.title).trim(),
+      completedAt: completed == null
+          ? current.completedAt
+          : (completed ? DateTime.now() : null),
+      completedBy: completed == null
+          ? current.completedBy
+          : (completed ? completedBy : null),
+      version: current.version + 1,
+    );
+    _bucket[itemId] = updated;
+    return updated;
+  }
+
+  Future<void> deleteBucketItem({required String itemId}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    _bucket.remove(itemId);
+  }
+
+  // ── F11: doodles ───────────────────────────────────────────────────────────
+
+  /// FR-27: private doodles are visible only to their author; the partner
+  /// never sees them in a list, detail, push or widget.
+  List<Doodle> doodlesOf(Couple couple, String userId, {DoodleFilter? filter}) {
+    final all = _doodles.values
+        .where((d) =>
+            d.coupleId == couple.id &&
+            (d.mode == DoodleMode.shared || d.authorId == userId))
+        .where((d) => switch (filter) {
+              DoodleFilter.sent => d.mode == DoodleMode.shared && d.authorId == userId,
+              DoodleFilter.personal => d.authorId == userId,
+              _ => true,
+            })
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return all;
+  }
+
+  Doodle? doodleById(String id) => _doodles[id];
+
+  Future<Doodle> saveDoodle({
+    required UserProfile author,
+    required Couple couple,
+    required List<List<Offset>> lines,
+    required DoodleMode mode,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (lines.isEmpty) {
+      throw ValidationException('EMPTY_CANVAS', 'Kanvas masih kosong.');
+    }
+    final doodle = Doodle(
+      id: _nextId(),
+      coupleId: couple.id,
+      authorId: author.id,
+      authorName: author.displayName,
+      mode: mode,
+      lines: lines,
+      createdAt: DateTime.now(),
+    );
+    _doodles[doodle.id] = doodle;
+    return doodle;
+  }
+
+  Future<void> deleteDoodle({
+    required UserProfile user,
+    required String doodleId,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final doodle = _doodles[doodleId];
+    if (doodle == null) return;
+    if (doodle.authorId != user.id) {
+      throw ForbiddenException('Hanya pembuat yang dapat menghapus coretan.');
+    }
+    _doodles.remove(doodleId);
   }
 
   // ── F07: unpair & deletion ─────────────────────────────────────────────────
@@ -408,6 +775,13 @@ class MockBackend {
     _letters.remove(couple.id);
     _activities.remove(couple.id);
     _moods.removeWhere((k, _) => k.startsWith('${couple.id}|'));
+    _memories.removeWhere((_, m) => m.coupleId == couple.id);
+    _events.removeWhere((_, e) => e.coupleId == couple.id);
+    _bucket.removeWhere((_, b) => b.coupleId == couple.id);
+    _doodles.removeWhere((_, d) => d.coupleId == couple.id);
+    for (final invite in _invites.values) {
+      if (owners.contains(invite.creatorId)) invite.revoked = true;
+    }
   }
 
   /// FR-06: idempotent deletion request; job runs in the background.
@@ -417,6 +791,9 @@ class MockBackend {
     return 'job-${_nextId()}';
   }
 }
+
+/// SC-28 gallery filters (Pribadi = own items, Terkirim = own shared sends).
+enum DoodleFilter { all, personal, sent }
 
 class _Invite {
   _Invite({
@@ -451,13 +828,33 @@ class AuthException implements Exception {
 }
 
 class PairingException implements Exception {
-  PairingException(this.code, this.message);
+  PairingException(this.code, this.message, {this.offline = false});
   final String code;
   final String message;
+
+  /// SC-08: an offline failure must not look like an invalid code.
+  final bool offline;
 }
 
 class ValidationException implements Exception {
   ValidationException(this.code, this.message);
   final String code;
+  final String message;
+}
+
+/// SRS §6.2 error model: 403 / 404 / 409 mapped onto client exceptions.
+class ForbiddenException implements Exception {
+  ForbiddenException(this.message);
+  final String message;
+}
+
+class NotFoundException implements Exception {
+  NotFoundException(this.code, this.message);
+  final String code;
+  final String message;
+}
+
+class ConflictException implements Exception {
+  ConflictException(this.message);
   final String message;
 }

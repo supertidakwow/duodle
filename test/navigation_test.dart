@@ -7,28 +7,31 @@ import 'package:go_router/go_router.dart';
 
 void main() {
   testWidgets(
-    'Five navigation destinations remain visible when switching pages',
+    'Four tabs stay visible while switching and Coretan pushes the canvas',
     (tester) async {
       final router = GoRouter(
         initialLocation: '/home',
         routes: [
-          ShellRoute(
-            builder: (context, state, child) =>
-                HomeShell(location: state.uri.path, child: child),
-            routes: [
-              for (final path in [
-                '/home',
-                '/memories',
-                '/doodle',
-                '/letters',
-                '/us',
-              ])
-                GoRoute(
-                  path: path,
-                  builder: (_, state) =>
-                      Center(child: Text('Page ${state.uri.path}')),
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, shell) =>
+                HomeShell(shell: shell, location: state.uri.path),
+            branches: [
+              for (final path in ['/home', '/memories', '/letters', '/us'])
+                StatefulShellBranch(
+                  routes: [
+                    GoRoute(
+                      path: path,
+                      builder: (_, state) =>
+                          Center(child: Text('Page ${state.uri.path}')),
+                    ),
+                  ],
                 ),
             ],
+          ),
+          GoRoute(
+            path: '/doodle',
+            builder: (_, state) =>
+                Scaffold(body: Center(child: Text('Page /doodle'))),
           ),
         ],
       );
@@ -44,7 +47,6 @@ void main() {
       await tester.pumpAndSettle();
       for (final item in {
         'Kenangan': '/memories',
-        'Coretan': '/doodle',
         'Surat': '/letters',
         'Kita': '/us',
         'Beranda': '/home',
@@ -52,11 +54,17 @@ void main() {
         await tester.tap(find.text(item.key).last);
         await tester.pumpAndSettle();
         expect(find.text('Page ${item.value}'), findsOneWidget);
-        // Pill nav keeps all five labels visible on every tab.
-        for (final label in ['Beranda', 'Kenangan', 'Coretan', 'Surat', 'Kita']) {
+        // Pill nav keeps all four labels visible on every tab.
+        for (final label in ['Beranda', 'Kenangan', 'Surat', 'Kita']) {
           expect(find.text(label), findsWidgets, reason: label);
         }
       }
+      // Coretan is an ACTION, not a tab: it pushes the canvas over the
+      // current branch (NAV-02/NAV-03). The center action is the terracotta
+      // pencil disc (DS-04) — icon only, so target the pencil icon.
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('Page /doodle'), findsOneWidget);
     },
   );
 }

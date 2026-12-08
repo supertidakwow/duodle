@@ -5,193 +5,300 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_typography.dart';
-import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_theme.dart';
 import '../../core/data/mock_backend.dart';
 import '../../core/session/session_controller.dart';
+import '../../shared/nav.dart';
 import '../../shared/widgets/doodle_button.dart';
 import '../../shared/widgets/paper_card.dart';
 
-/// DS-03 Pairing / F02 (P0): two actions — create code / enter code.
-/// Copy-share, expiry, waiting state, inviter identity + confirm.
-/// Distinct messages for expired / invalid / already paired; never claims
-/// success before the server confirms.
-class PairingScreen extends ConsumerStatefulWidget {
+/// How often SC-07 asks the server whether the room has become active while
+/// an invite is open (FR-02 TTL itself is server-owned: 15 minutes).
+const _pollInterval = Duration(seconds: 3);
+
+/// SC-08 → SC-09 hand-off. The router carries only a query parameter, so the
+/// verified code lives here for the duration of the accept flow.
+final enteredCodeProvider = StateProvider<String?>((ref) => null);
+
+/// DS-03 Pairing hub / SC-06 (P0, guard U).
+///
+/// Two equal-weight actions plus an account exit (registry: "keluar akun
+/// melalui SC-35"). Outside the shell, so there is no bottom navbar and no
+/// pairing-code strip on any of these screens (NAV-10).
+class PairingScreen extends ConsumerWidget {
   const PairingScreen({super.key});
 
   @override
-  ConsumerState<PairingScreen> createState() => _PairingScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      backgroundColor: DuodleTheme.background,
+      appBar: AppBar(
+        // Auto-leading only appears when this surface was pushed over
+        // another (e.g. after SC-19); as the unpaired landing root it has
+        // no back affordance, matching SC-06.
+        backgroundColor: DuodleTheme.background,
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(DuodleTheme.pageMargin),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Ajak pasanganmu', style: DuodleTheme.h1),
+              const SizedBox(height: DuodleTheme.s),
+              Text(
+                'Satu orang membuat kode 6 karakter, satu orang '
+                'memasukkannya. Kodenya berlaku 15 menit dan hanya bisa '
+                'dipakai sekali.',
+                style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
+              ),
+              const SizedBox(height: DuodleTheme.xxl),
+              Row(
+                children: [
+                  Expanded(
+                    child: DoodleButton(
+                      label: 'Buat kode',
+                      variant: DoodleButtonVariant.secondary,
+                      icon: Icons.key_outlined,
+                      onPressed: () => context.push('/pairing/invite'),
+                    ),
+                  ),
+                  const SizedBox(width: DuodleTheme.m),
+                  Expanded(
+                    child: DoodleButton(
+                      label: 'Masukkan kode',
+                      variant: DoodleButtonVariant.secondary,
+                      icon: Icons.edit_outlined,
+                      onPressed: () => context.push('/pairing/join'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: DuodleTheme.xxxl),
+              Text('Belum selesai dengan akunmu?', style: DuodleTheme.caption),
+              const SizedBox(height: DuodleTheme.s),
+              DoodleButton(
+                label: 'Kelola akun',
+                variant: DoodleButtonVariant.text,
+                expanded: true,
+                onPressed: () => context.push('/profile'),
+              ),
+              const SizedBox(height: DuodleTheme.xl),
+              Text(
+                'Kode hanya bisa dipakai sekali.',
+                textAlign: TextAlign.center,
+                style: DuodleTheme.caption,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _PairingScreenState extends ConsumerState<PairingScreen> {
-  InviteInfo? _invite;
+/// SC-07 Buat kode / menunggu (P0, guard U/P).
+///
+/// Resumes `sessionProvider.pendingInvite` when the bootstrap guard sent us
+/// here, otherwise creates one invite on init. The code is spaced `XX XX XX`
+/// in the system monospace face (§4.2), the TTL ticks every second, and the
+/// screen polls the couple while the invite is open. Expiry offers
+/// regeneration (registry: "expiry → regenerasi"); success hands the
+/// destination back to the guard (NAV-01).
+class CreateInviteScreen extends ConsumerStatefulWidget {
+  const CreateInviteScreen({super.key});
+
+  @override
+  ConsumerState<CreateInviteScreen> createState() =>
+      _CreateInviteScreenState();
+}
+
+class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
+  Timer? _ticker;
+  Timer? _poll;
+  DateTime _now = DateTime.now();
   bool _creating = false;
+  bool _cancelling = false;
   String? _error;
 
-  Future<void> _createInvite() async {
-    final user = ref.read(sessionProvider).user;
-    if (user == null) return;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(sessionProvider).pendingInvite == null) {
+        _create();
+      } else {
+        _startTimers();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _stopTimers();
+    super.dispose();
+  }
+
+  void _startTimers() {
+    _stopTimers();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _now = DateTime.now());
+      if (_remaining <= Duration.zero) _stopTimers();
+    });
+    _poll = Timer.periodic(_pollInterval, (_) => _pollCouple());
+  }
+
+  void _stopTimers() {
+    _ticker?.cancel();
+    _poll?.cancel();
+    _ticker = null;
+    _poll = null;
+  }
+
+  Duration get _remaining {
+    final invite = ref.read(sessionProvider).pendingInvite;
+    if (invite == null) return Duration.zero;
+    final left = invite.expiresAt.difference(_now);
+    return left < Duration.zero ? Duration.zero : left;
+  }
+
+  /// Called once on init and again for "Buat kode baru" (expiry → regenerate).
+  Future<void> _create() async {
     setState(() {
       _creating = true;
       _error = null;
     });
     try {
-      final invite = await ref.read(backendProvider).createInvite(user);
-      setState(() => _invite = invite);
-    } catch (e) {
-      setState(
-        () => _error = e.toString().contains('ALREADY_PAIRED')
-            ? 'Kamu sudah terhubung dengan pasangan.'
-            : 'Gagal membuat kode. Coba lagi.',
-      );
+      await ref.read(sessionProvider.notifier).createInvite();
+      if (!mounted) return;
+      _startTimers();
+    } on PairingException catch (e) {
+      if (mounted) setState(() => _error = _pairingMessage(e));
+    } catch (_) {
+      // NAV-01: a network failure is not a logout — retry in place.
+      if (mounted) {
+        setState(() => _error = 'Belum bisa membuat kode. Coba lagi.');
+      }
     } finally {
       if (mounted) setState(() => _creating = false);
     }
   }
 
+  /// SC-07 waiting state: while the invite is open we ask for the couple.
+  /// Success is only claimed once the backend reports an active room.
+  Future<void> _pollCouple() async {
+    final session = ref.read(sessionProvider);
+    if (session.pendingInvite == null || session.isPaired) return;
+    try {
+      await ref.read(sessionProvider.notifier).refreshCouple();
+    } catch (_) {
+      return; // transient: the next tick retries, no spinner, no logout.
+    }
+    if (!mounted) return;
+    if (ref.read(sessionProvider).isPaired) {
+      _stopTimers();
+      // NAV-01: the guard sends an active couple to Beranda.
+      context.go('/');
+    }
+  }
+
+  Future<void> _cancel() async {
+    setState(() {
+      _cancelling = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sessionProvider.notifier).cancelInvite();
+      if (!mounted) return;
+      _stopTimers();
+      // SC-07: "cancel/revoke → SC-06".
+      context.go('/pairing');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Belum bisa membatalkan kode. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
+
+  Future<void> _copy(String code, {required bool forShare}) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          forShare
+              ? 'Kode disalin — kirim ke pasanganmu lewat aplikasi lain.'
+              : 'Kode disalin.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(sessionProvider).user;
+    final session = ref.watch(sessionProvider);
+    final invite = session.pendingInvite;
+    final expired = invite != null && _remaining <= Duration.zero;
+    final busy = _creating || _cancelling;
+
     return Scaffold(
-      appBar: AppBar(),
+      backgroundColor: DuodleTheme.background,
+      appBar: AppBar(
+        backgroundColor: DuodleTheme.background,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, size: 24),
+          tooltip: 'Kembali',
+          // Plain back to the hub; revoking the invite is an explicit
+          // action, not an implied side effect of leaving the screen.
+          onPressed: () => popOrGo(context, '/pairing'),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.pageMargin),
+          padding: const EdgeInsets.all(DuodleTheme.pageMargin),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Ajak pasanganmu', style: AppTypography.h1(context)),
-              const SizedBox(height: AppSpacing.s),
+              Text('Bagikan kodemu', style: DuodleTheme.h1),
+              const SizedBox(height: DuodleTheme.s),
               Text(
-                'Satu orang membuat kode, satu orang memasukkannya. '
-                'Kode hanya berlaku 15 menit dan bisa dipakai sekali.',
-                style: AppTypography.bodyText(context)
-                    .copyWith(color: AppColors.inkMuted),
+                'Minta pasangan memasukkan kode ini di perangkatnya. Kode '
+                'hanya berlaku 15 menit dan sekali pakai.',
+                style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
               ),
-              const SizedBox(height: AppSpacing.xl),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Buat kode')),
-                  ButtonSegment(value: true, label: Text('Masukkan kode')),
-                ],
-                selected: const {false},
-                onSelectionChanged: (v) {
-                  if (v.first) context.push('/pairing/enter');
-                },
-              ),
-              const SizedBox(height: 20),
-              PaperCard(
-                variant: PaperCardVariant.plain,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _invite == null
-                          ? 'Undangan untuk pasangan'
-                          : 'Kode undangan',
-                      style: AppTypography.caption(context),
-                    ),
-                    const SizedBox(height: AppSpacing.s),
-                    if (_invite != null) ...[
-                      Text(
-                        _invite!.code,
-                        style: AppTypography.display1(context)
-                            .copyWith(letterSpacing: 4),
-                      ),
-                      const SizedBox(height: AppSpacing.s),
-                      Text(
-                        'Berlaku sampai ${_formatTime(_invite!.expiresAt)}',
-                        style: AppTypography.caption(context),
-                      ),
-                      const SizedBox(height: AppSpacing.m),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: DoodleButton(
-                              label: 'Salin kode',
-                              variant: DoodleButtonVariant.secondary,
-                              icon: Icons.copy_outlined,
-                              onPressed: () async {
-                                await Clipboard.setData(
-                                  ClipboardData(text: _invite!.code),
-                                );
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Kode disalin.'),
-                                    ),
-                                  );
-                                }
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.m),
-                          Expanded(
-                            child: DoodleButton(
-                              label: 'Batalkan',
-                              variant: DoodleButtonVariant.text,
-                              onPressed: () {
-                                ref
-                                    .read(backendProvider)
-                                    .cancelInvite(_invite!.code, user!.id);
-                                setState(() => _invite = null);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ] else ...[
-                      Text(
-                        'Kode berlaku 15 menit dan hanya bisa dipakai sekali.',
-                        style: AppTypography.bodyText(context)
-                            .copyWith(color: AppColors.inkMuted),
-                      ),
-                      const SizedBox(height: AppSpacing.m),
-                      DoodleButton(
-                        label: 'Buat kode',
-                        loading: _creating,
-                        onPressed: _creating ? null : _createInvite,
-                      ),
-                    ],
-                    if (_error != null) ...[
-                      const SizedBox(height: AppSpacing.m),
-                      Text(
-                        _error!,
-                        style: const TextStyle(color: AppColors.error),
-                      ),
-                    ],
-                  ],
+              const SizedBox(height: DuodleTheme.xl),
+              if (session.isPaired)
+                _connectingCard()
+              else if (invite != null && !expired) ...[
+                _codeCard(invite.code, invite.expiresAt),
+                const SizedBox(height: DuodleTheme.l),
+                _waitingCard(),
+              ] else if (invite != null && expired)
+                _expiredCard()
+              else if (busy)
+                _progressCard(_cancelling ? 'Membatalkan kode…' : 'Membuat kode…')
+              else ...[
+                _ErrorLine(message: _error ?? 'Kode belum bisa dibuat.'),
+                const SizedBox(height: DuodleTheme.l),
+                DoodleButton(
+                  label: 'Coba lagi',
+                  expanded: true,
+                  onPressed: _create,
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              if (_invite != null)
-                PaperCard(
-                  variant: PaperCardVariant.note,
-                  child: Row(
-                    children: [
-                      const Icon(Icons.sync, color: AppColors.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Menunggu pasangan…\nBagikan kode untuk memulai ruang kalian.',
-                          style: AppTypography.caption(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 12),
+              ],
+              if (_error != null && invite != null && !session.isPaired) ...[
+                const SizedBox(height: DuodleTheme.m),
+                _ErrorLine(message: _error!),
+              ],
+              const SizedBox(height: DuodleTheme.xl),
               Text(
-                'Punya kode dari pasangan?',
-                style: AppTypography.title(context),
-              ),
-              const SizedBox(height: AppSpacing.m),
-              DoodleButton(
-                label: 'Masukkan kode',
-                expanded: true,
-                icon: Icons.edit_outlined,
-                onPressed: () => context.push('/pairing/enter'),
+                'Kode hanya bisa dipakai sekali.',
+                textAlign: TextAlign.center,
+                style: DuodleTheme.caption,
               ),
             ],
           ),
@@ -200,10 +307,179 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     );
   }
 
-  String _formatTime(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  Widget _codeCard(String code, DateTime expiresAt) {
+    final minutes = (_remaining.inSeconds / 60).ceil();
+    return PaperCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('UNDANGAN UNTUK PASANGAN', style: DuodleTheme.sectionLabel),
+          const SizedBox(height: DuodleTheme.m),
+          Text(
+            _spacedCode(code),
+            style: DuodleTheme.mono.copyWith(
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 3,
+            ),
+          ),
+          const SizedBox(height: DuodleTheme.m),
+          Text(
+            'Berlaku sampai ${_clockLabel(expiresAt)} · sisa $minutes menit',
+            style: DuodleTheme.mono.copyWith(
+              fontSize: 14,
+              color: DuodleTheme.inkMuted,
+            ),
+          ),
+          const SizedBox(height: DuodleTheme.l),
+          Row(
+            children: [
+              Expanded(
+                child: DoodleButton(
+                  label: 'Salin kode',
+                  variant: DoodleButtonVariant.secondary,
+                  icon: Icons.copy_outlined,
+                  onPressed: () => _copy(code, forShare: false),
+                ),
+              ),
+              const SizedBox(width: DuodleTheme.m),
+              Expanded(
+                child: DoodleButton(
+                  label: 'Bagikan',
+                  variant: DoodleButtonVariant.secondary,
+                  icon: Icons.share_outlined,
+                  // No share plugin in v0.3: the code is copied and the
+                  // snackbar explains the manual hand-off, so the button is
+                  // never dead.
+                  onPressed: () => _copy(code, forShare: true),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: DuodleTheme.m),
+          DoodleButton(
+            label: 'Batalkan',
+            variant: DoodleButtonVariant.text,
+            expanded: true,
+            onPressed: _cancelling ? null : _cancel,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _waitingCard() {
+    final offline = ref.watch(sessionProvider.select((s) => s.offline));
+    return PaperCard(
+      variant: PaperCardVariant.note,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            offline ? Icons.wifi_off_outlined : Icons.sync_outlined,
+            size: 20,
+            color: offline ? DuodleTheme.warning : DuodleTheme.primary,
+          ),
+          const SizedBox(width: DuodleTheme.m),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Menghubungkan ruang bersama…',
+                    style: DuodleTheme.title),
+                const SizedBox(height: DuodleTheme.xs),
+                Text(
+                  offline
+                      ? 'Menunggu jaringan. Kami cek otomatis begitu koneksi '
+                          'kembali.'
+                      : 'Sebentar ya, kami mencocokkan kodenya.',
+                  style: DuodleTheme.caption,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _connectingCard() => _progressCard('Ruang kalian siap…');
+
+  Widget _progressCard(String label) {
+    return PaperCard(
+      variant: PaperCardVariant.note,
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: DuodleTheme.primary,
+            ),
+          ),
+          const SizedBox(width: DuodleTheme.m),
+          Expanded(
+            child: Text(label, style: DuodleTheme.title),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _expiredCard() {
+    return PaperCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.error_outline,
+                  size: 20, color: DuodleTheme.error),
+              const SizedBox(width: DuodleTheme.s),
+              Expanded(
+                child: Text(
+                  'Kode ini sudah kedaluwarsa',
+                  style: DuodleTheme.title.copyWith(color: DuodleTheme.error),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: DuodleTheme.m),
+          Text(
+            'Kode pairing berumur 15 menit. Buat kode baru, lalu bagikan '
+            'lagi ke pasanganmu.',
+            style: DuodleTheme.mono.copyWith(
+              fontSize: 14,
+              color: DuodleTheme.ink,
+            ),
+          ),
+          const SizedBox(height: DuodleTheme.l),
+          DoodleButton(
+            label: 'Buat kode baru',
+            expanded: true,
+            loading: _creating,
+            onPressed: _creating ? null : _create,
+          ),
+          const SizedBox(height: DuodleTheme.m),
+          DoodleButton(
+            label: 'Batalkan',
+            variant: DoodleButtonVariant.text,
+            expanded: true,
+            onPressed: _cancelling ? null : _cancel,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
+/// SC-08 Masukkan kode (P0, guard U).
+///
+/// One uppercase 6-character field in the system monospace face, validated on
+/// submit against POST /pairing/preview. Every case of the SRS §6.2 / §7.7
+/// error model gets its own copy; an expired code is answered with a manual
+/// "ask the inviter for a new code" hint, never a dead button.
 class EnterCodeScreen extends ConsumerStatefulWidget {
   const EnterCodeScreen({super.key});
 
@@ -213,52 +489,10 @@ class EnterCodeScreen extends ConsumerStatefulWidget {
 
 class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
   final _codeController = TextEditingController();
-  InvitePreview? _preview;
   bool _checking = false;
-  bool _accepting = false;
   String? _error;
-
-  Future<void> _checkCode() async {
-    setState(() {
-      _checking = true;
-      _preview = null;
-      _error = null;
-    });
-    try {
-      final preview = await ref
-          .read(backendProvider)
-          .previewInvite(_codeController.text);
-      setState(() => _preview = preview);
-    } on PairingException catch (e) {
-      setState(() => _error = e.message);
-    } catch (_) {
-      setState(() => _error = 'Gagal memeriksa kode. Coba lagi.');
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
-  }
-
-  Future<void> _accept() async {
-    final user = ref.read(sessionProvider).user;
-    if (user == null) return;
-    setState(() {
-      _accepting = true;
-      _error = null;
-    });
-    try {
-      await ref
-          .read(backendProvider)
-          .acceptInvite(acceptor: user, code: _codeController.text);
-      await ref.read(sessionProvider.notifier).refreshCouple();
-      if (mounted) context.go('/home');
-    } on PairingException catch (e) {
-      setState(() => _error = e.message);
-    } catch (_) {
-      setState(() => _error = 'Gagal melakukan pairing. Coba lagi.');
-    } finally {
-      if (mounted) setState(() => _accepting = false);
-    }
-  }
+  bool _expired = false;
+  bool _offlineNotice = false;
 
   @override
   void dispose() {
@@ -266,69 +500,427 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
     super.dispose();
   }
 
+  Future<void> _submit() async {
+    final code = _codeController.text.replaceAll(RegExp(r'\s'), '');
+    if (code.length != 6) {
+      setState(() {
+        _error = 'Kode pairing harus 6 karakter.';
+        _expired = false;
+        _offlineNotice = false;
+      });
+      return;
+    }
+    if (ref.read(sessionProvider).offline) {
+      // Nothing left the device: say so plainly and keep the input.
+      setState(() {
+        _offlineNotice = true;
+        _error = null;
+        _expired = false;
+      });
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _error = null;
+      _expired = false;
+      _offlineNotice = false;
+    });
+    try {
+      final preview = await ref.read(backendProvider).previewInvite(code);
+      if (!mounted) return;
+      ref.read(enteredCodeProvider.notifier).state = code;
+      context.push(
+        '/pairing/confirm?from=${Uri.encodeComponent(preview.inviterName)}',
+      );
+    } on PairingException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = _pairingMessage(e);
+          _expired = e.code == 'PAIRING_EXPIRED';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Belum bisa memeriksa kode. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Masukkan kode')),
+      backgroundColor: DuodleTheme.background,
+      appBar: AppBar(
+        backgroundColor: DuodleTheme.background,
+        title: const Text('Masukkan kode'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, size: 24),
+          tooltip: 'Kembali',
+          onPressed: () => popOrGo(context, '/pairing'),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.pageMargin),
+          padding: const EdgeInsets.all(DuodleTheme.pageMargin),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text('Masukkan kode', style: DuodleTheme.h1),
+              const SizedBox(height: DuodleTheme.s),
+              Text(
+                'Minta kode 6 karakter ke pasanganmu. Kodenya berlaku '
+                '15 menit.',
+                style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
+              ),
+              const SizedBox(height: DuodleTheme.xl),
               TextFormField(
                 controller: _codeController,
                 textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.done,
+                maxLength: 6,
+                autocorrect: false,
+                enableSuggestions: false,
+                inputFormatters: [
+                  _UppercaseCodeFormatter(),
+                  FilteringTextInputFormatter.allow(RegExp(r'[A-Z0-9]')),
+                ],
+                style: DuodleTheme.mono.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 4,
+                ),
                 decoration: InputDecoration(
-                  labelText: 'Kode undangan',
-                  hintText: 'Contoh: KRT7MPQ2',
+                  labelText: 'Kode pairing',
+                  hintText: '4F 2K 9Q',
+                  helperText: _expired
+                      ? 'Minta kode baru ke pasanganmu.'
+                      : '6 karakter, huruf dan angka.',
+                  helperStyle: _expired
+                      ? const TextStyle(color: DuodleTheme.warning)
+                      : null,
+                  counter: const SizedBox.shrink(),
                 ),
-                style: AppTypography.title(context).copyWith(letterSpacing: 2),
-                onChanged: (v) {
-                  if (v.trim().length >= 8) _checkCode();
-                },
+                onFieldSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: AppSpacing.l),
-              if (_checking) const LinearProgressIndicator(minHeight: 2),
-              if (_error != null) ...[
-                Text(_error!, style: const TextStyle(color: AppColors.error)),
-                const SizedBox(height: AppSpacing.l),
-              ],
-              if (_preview != null) ...[
-                PaperCard(
-                  variant: PaperCardVariant.note,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Undangan dari',
-                        style: AppTypography.caption(context),
-                      ),
-                      Text(
-                        _preview!.inviterName,
-                        style: AppTypography.h2(context),
-                      ),
-                      const SizedBox(height: AppSpacing.s),
-                      Text(
-                        'Jika kamu menerima, ruang bersama akan dibuat untuk '
-                        'kedua akun.',
-                        style: AppTypography.bodyText(context)
-                            .copyWith(color: AppColors.inkMuted),
-                      ),
-                    ],
-                  ),
+              if (_offlineNotice) ...[
+                const SizedBox(height: DuodleTheme.m),
+                _Notice(
+                  icon: Icons.wifi_off_outlined,
+                  tone: DuodleTheme.warning,
+                  title: 'Tidak ada koneksi',
+                  message: 'Menunggu jaringan. Kode belum dikirim.',
                 ),
-                const SizedBox(height: AppSpacing.l),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: DuodleTheme.m),
+                _Notice(
+                  icon: Icons.error_outline,
+                  tone: DuodleTheme.error,
+                  title: _expired
+                      ? 'Kode ini sudah kedaluwarsa'
+                      : 'Kode belum bisa dipakai',
+                  message: _error!,
+                ),
+              ],
+              const SizedBox(height: DuodleTheme.xl),
+              DoodleButton(
+                label: 'Cek kode',
+                expanded: true,
+                loading: _checking,
+                onPressed: _checking ? null : _submit,
+              ),
+              const SizedBox(height: DuodleTheme.m),
+              DoodleButton(
+                label: 'Batal',
+                variant: DoodleButtonVariant.text,
+                expanded: true,
+                onPressed: () => popOrGo(context, '/pairing'),
+              ),
+              const SizedBox(height: DuodleTheme.xl),
+              Text(
+                'Kode hanya bisa dipakai sekali.',
+                textAlign: TextAlign.center,
+                style: DuodleTheme.caption,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// SC-09 Konfirmasi pasangan (P0, guard U).
+///
+/// Shows only the inviter's display name (FR-03: minimal identity), states
+/// the consequence, and commits through `acceptPairing`. Success is claimed
+/// only after the backend confirms; the guard then picks the destination.
+class PairingConfirmScreen extends ConsumerStatefulWidget {
+  const PairingConfirmScreen({required this.inviterName, super.key});
+
+  final String inviterName;
+
+  @override
+  ConsumerState<PairingConfirmScreen> createState() =>
+      _PairingConfirmScreenState();
+}
+
+class _PairingConfirmScreenState extends ConsumerState<PairingConfirmScreen> {
+  bool _accepting = false;
+  String? _error;
+
+  Future<void> _accept(String code) async {
+    setState(() {
+      _accepting = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sessionProvider.notifier).acceptPairing(code);
+      if (!mounted) return;
+      ref.read(enteredCodeProvider.notifier).state = null;
+      // NAV-01: the guard sends the now-active couple to Beranda.
+      context.go('/');
+    } on PairingException catch (e) {
+      if (mounted) setState(() => _error = _pairingMessage(e));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Belum bisa menerima undangan. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _accepting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.inviterName.trim().isEmpty
+        ? 'Pasanganmu'
+        : widget.inviterName.trim();
+    // The verified code lives in enteredCodeProvider; a cold start or a
+    // direct URL has none, so the accept CTA is omitted rather than faked.
+    final code = ref.watch(enteredCodeProvider);
+
+    return Scaffold(
+      backgroundColor: DuodleTheme.background,
+      appBar: AppBar(
+        backgroundColor: DuodleTheme.background,
+        title: const Text('Konfirmasi pasangan'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, size: 24),
+          tooltip: 'Kembali',
+          onPressed: () => popOrGo(context, '/pairing/join'),
+        ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(DuodleTheme.pageMargin),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PaperCard(
+                variant: PaperCardVariant.note,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('UNDANGAN DARI', style: DuodleTheme.sectionLabel),
+                    const SizedBox(height: DuodleTheme.s),
+                    Text(name, style: DuodleTheme.h2),
+                    const SizedBox(height: DuodleTheme.m),
+                    Text(
+                      'Jika kamu menerima, ruang bersama akan dibuat untuk '
+                      'kedua akun.',
+                      style: DuodleTheme.body.copyWith(
+                        color: DuodleTheme.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: DuodleTheme.l),
+                _Notice(
+                  icon: Icons.error_outline,
+                  tone: DuodleTheme.error,
+                  title: 'Belum bisa menerima',
+                  message: _error!,
+                ),
+              ],
+              const SizedBox(height: DuodleTheme.xl),
+              if (code == null && _error == null) ...[
+                _Notice(
+                  icon: Icons.info_outline,
+                  tone: DuodleTheme.warning,
+                  title: 'Kode belum siap',
+                  message: 'Masukkan lagi kode dari pasanganmu supaya kami '
+                      'bisa memeriksa undangannya.',
+                ),
+                const SizedBox(height: DuodleTheme.l),
+                DoodleButton(
+                  label: 'Masukkan kode',
+                  expanded: true,
+                  onPressed: () => context.go('/pairing/join'),
+                ),
+              ] else ...[
                 DoodleButton(
                   label: 'Terima pairing',
                   expanded: true,
                   loading: _accepting,
-                  onPressed: _accepting ? null : _accept,
+                  onPressed: (_accepting || code == null) ? null : () => _accept(code),
+                ),
+                const SizedBox(height: DuodleTheme.m),
+                DoodleButton(
+                  label: 'Batal',
+                  variant: DoodleButtonVariant.text,
+                  expanded: true,
+                  // SC-09: "batal SC-08".
+                  onPressed: () => popOrGo(context, '/pairing/join'),
                 ),
               ],
+              const SizedBox(height: DuodleTheme.xl),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.lock_outline,
+                      size: 14, color: DuodleTheme.inkMuted),
+                  const SizedBox(width: DuodleTheme.xs),
+                  Text(
+                    'Kode hanya bisa dipakai sekali',
+                    style: DuodleTheme.caption,
+                  ),
+                ],
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Uppercases the pairing code as it is typed (codes are A–Z/2–9).
+class _UppercaseCodeFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final upper = newValue.text.toUpperCase();
+    if (upper == newValue.text) return newValue;
+    return TextEditingValue(
+      text: upper,
+      selection: newValue.selection,
+      composing: TextRange.empty,
+    );
+  }
+}
+
+/// `4F2K9Q` → `4F 2K 9Q` for the monospace display (§4.2 code grouping).
+String _spacedCode(String code) {
+  final clean = code.replaceAll(RegExp(r'\s'), '');
+  final parts = <String>[];
+  for (var i = 0; i < clean.length; i += 2) {
+    final end = i + 2 < clean.length ? i + 2 : clean.length;
+    parts.add(clean.substring(i, end));
+  }
+  return parts.join(' ');
+}
+
+/// `HH.mm` — Indonesian clock label without an intl locale dependency.
+String _clockLabel(DateTime time) =>
+    '${time.hour.toString().padLeft(2, '0')}'
+    '.${time.minute.toString().padLeft(2, '0')}';
+
+/// SRS §6.2 / §7.7 error model → distinct, non-judgmental copy. Expired and
+/// reused codes always point at a new code from the inviter, because only
+/// the inviter can create one.
+String _pairingMessage(PairingException e) => switch (e.code) {
+      'INVALID_CODE' => 'Kode tidak dikenali. Periksa kembali ejaan kodenya.',
+      'PAIRING_EXPIRED' => 'Kode pairing berumur 15 menit. Minta pasangan '
+          'membuat kode baru, lalu coba lagi.',
+      'USED_OR_REVOKED' => 'Kode ini sudah dipakai atau dibatalkan. Minta '
+          'kode baru.',
+      'REVOKED' => 'Undangan ini sudah dibatalkan. Minta kode baru.',
+      'ALREADY_PAIRED' => 'Kalian sudah berada di ruang bersama.',
+      'CREATOR_PAIRED' => 'Pengundang sudah terhubung dengan orang lain.',
+      'SELF_PAIR' => 'Kamu tidak bisa memasangkan kode buatanmu sendiri.',
+      'RATE_LIMITED' =>
+        'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
+      _ => 'Kode belum bisa dipakai. Coba lagi sebentar ya.',
+    };
+
+/// Inline failure line: icon + monospace text (never color alone, DG-06).
+class _ErrorLine extends StatelessWidget {
+  const _ErrorLine({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.error_outline, size: 20, color: DuodleTheme.error),
+        const SizedBox(width: DuodleTheme.s),
+        Expanded(
+          child: Text(
+            message,
+            style: DuodleTheme.mono.copyWith(color: DuodleTheme.error),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Inline notice card: icon + title + monospace body.
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.icon,
+    required this.tone,
+    required this.title,
+    required this.message,
+  });
+
+  final IconData icon;
+  final Color tone;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(DuodleTheme.l),
+      decoration: BoxDecoration(
+        color: DuodleTheme.surface,
+        borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
+        border: Border.all(color: tone, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 20, color: tone),
+              const SizedBox(width: DuodleTheme.s),
+              Expanded(
+                child: Text(
+                  title,
+                  style: DuodleTheme.title.copyWith(color: tone),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: DuodleTheme.s),
+          Text(
+            message,
+            style: DuodleTheme.mono.copyWith(
+              fontSize: 14,
+              color: DuodleTheme.ink,
+            ),
+          ),
+        ],
       ),
     );
   }

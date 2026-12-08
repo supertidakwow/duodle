@@ -7,6 +7,13 @@ import '../../core/session/session_controller.dart';
 class MoodsNotifier extends StateNotifier<List<MoodEntry>> {
   MoodsNotifier(this._ref) : super(const []) {
     _refresh();
+    // FR-24 / NAV-06: reload when the room or session changes.
+    _ref.listen(sessionProvider, (previous, next) {
+      if (previous?.couple?.id != next.couple?.id ||
+          previous?.phase != next.phase) {
+        _refresh();
+      }
+    });
   }
 
   final Ref _ref;

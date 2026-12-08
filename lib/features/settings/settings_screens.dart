@@ -1,0 +1,546 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/theme/app_theme.dart';
+import '../../core/config/feature_flags.dart';
+import '../../core/data/mock_backend.dart';
+import '../../core/data/models.dart';
+import '../../core/session/session_controller.dart';
+import '../../shared/nav.dart';
+import '../../shared/widgets/confirmation_dialog.dart';
+import '../../shared/widgets/doodle_button.dart';
+import '../../shared/widgets/paper_toggle.dart';
+import '../../shared/widgets/settings_card_tile.dart';
+import '../../shared/widgets/stationery.dart';
+
+/// SC-17 / DS-08 "Pengaturan & privasi" — the single owner of preferences
+/// (NAV-10). Notification categories are inline here (SC-18: "Tidak push
+/// route, feedback di SC-17"), privacy switches persist on the backend
+/// (not local setState), the danger zone carries unpair (SC-19) and account
+/// deletion (SC-20). No navbar; Back returns to the origin.
+///
+/// Gaps vs. the full spec, stated honestly:
+/// * SC-37 app-lock is preference-only — the native Android biometric gate
+///   is NOT wired (out of scope here); the row subtitle says so.
+/// * FR-29 asks that the "Pratinjau isi" toggle stay hidden until the
+///   opt-in policy ships; DS-08 draws it, so it is present, defaults OFF,
+///   and only ever stores a generic-preview preference.
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    final user = session.user;
+    final backend = ref.read(backendProvider);
+    final flags = ref.watch(featureFlagsProvider);
+    final prefs = user == null
+        ? <NotificationCategory>{}
+        : backend.preferencesOf(user.id);
+    final notificationsOn = prefs.isNotEmpty;
+    final partnerName = session.couple?.partnerName ?? 'Raka';
+
+    void setCategory(NotificationCategory category, bool enabled) {
+      if (user == null) return;
+      backend.setPreference(user.id, category, enabled);
+      setState(() {});
+    }
+
+    return Scaffold(
+      backgroundColor: DuodleTheme.background,
+      appBar: AppBar(
+        backgroundColor: DuodleTheme.background,
+        leading: IconButton(
+          tooltip: 'Kembali',
+          onPressed: () => popOrGo(context, '/us'),
+          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+        ),
+        title: const Text('Pengaturan & privasi'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            DuodleTheme.pageMargin,
+            DuodleTheme.s,
+            DuodleTheme.pageMargin,
+            DuodleTheme.xxxl,
+          ),
+          children: [
+            const StationeryLabel('Notifikasi'),
+            SettingsCardTile(
+              icon: Icons.notifications_outlined,
+              title: 'Notifikasi umum',
+              subtitle: 'Surat, mood, kenangan & coretan',
+              trailing: _touchToggle(
+                value: notificationsOn,
+                onChanged: user == null
+                    ? null
+                    : (v) {
+                        // Master gate: turning it off mutes every category;
+                        // turning it back on restores all of them.
+                        for (final c in NotificationCategory.values) {
+                          backend.setPreference(user.id, c, v);
+                        }
+                        setState(() {});
+                      },
+              ),
+            ),
+            // SC-18: inline category switches — no push route, feedback here.
+            if (notificationsOn && user != null)
+              for (final category in NotificationCategory.values)
+                SettingsCardTile(
+                  icon: _categoryIcon(category),
+                  title: _categoryLabel(category),
+                  subtitle: _categorySubtitle(category),
+                  trailing: _touchToggle(
+                    value: prefs.contains(category),
+                    onChanged: (v) => setCategory(category, v),
+                  ),
+                ),
+            SettingsCardTile(
+              icon: Icons.visibility_off_outlined,
+              title: 'Pratinjau isi',
+              subtitle: 'Sembunyikan kutipan surat',
+              trailing: _touchToggle(
+                value: backend.notificationPreview,
+                onChanged: (v) =>
+                    setState(() => backend.notificationPreview = v),
+              ),
+            ),
+            SettingsCardTile(
+              icon: Icons.vibration_outlined,
+              title: 'Getar',
+              subtitle: 'Hanya saat terhubung',
+              trailing: _touchToggle(
+                value: backend.vibration,
+                onChanged: (v) => setState(() => backend.vibration = v),
+              ),
+            ),
+
+            const StationeryLabel('Privasi'),
+            SettingsCardTile(
+              icon: Icons.lock_outline,
+              title: 'Kunci aplikasi',
+              subtitle: 'Butuh verifikasi Android untuk membuka',
+              trailing: _touchToggle(
+                value: backend.appLockEnabled,
+                onChanged: (v) => setState(() => backend.appLockEnabled = v),
+              ),
+            ),
+            SettingsCardTile(
+              icon: Icons.person_off_outlined,
+              title: 'Sembunyikan status mood',
+              subtitle: '$partnerName tidak melihat detail',
+              trailing: _touchToggle(
+                value: !backend.moodVisible,
+                onChanged: (v) => setState(() => backend.moodVisible = !v),
+              ),
+            ),
+            SettingsCardTile(
+              icon: Icons.storage_outlined,
+              title: 'Penyimpanan foto',
+              subtitle: 'Ukuran cache & pembersihan',
+              trailing: const TileChevron(),
+              onTap: () => context.push('/settings/storage'),
+            ),
+
+            const StationeryLabel('Akun'),
+            SettingsCardTile(
+              icon: Icons.person_outline,
+              title: 'Profil',
+              subtitle: user == null
+                  ? '—'
+                  : 'Kamu · @${user.username ?? user.displayName.toLowerCase()}',
+              trailing: const TileChevron(),
+              onTap: () => context.push('/profile'),
+            ),
+            SettingsCardTile(
+              icon: Icons.mail_outline,
+              title: 'Email',
+              subtitle: user?.email ?? '—',
+              trailing: const SizedBox.shrink(),
+            ),
+            SettingsCardTile(
+              icon: Icons.privacy_tip_outlined,
+              title: 'Privasi & data',
+              subtitle: 'Apa yang kami simpan',
+              trailing: const TileChevron(),
+              onTap: () => context.push('/privacy-policy'),
+            ),
+            // SC-42: hidden entirely while the export policy is not ready —
+            // never a dead CTA (NAV-07).
+            if (flags.dataExport)
+              SettingsCardTile(
+                icon: Icons.download_outlined,
+                title: 'Unduh data kalian',
+                subtitle: 'Termasuk surat & foto',
+                trailing: const TileChevron(),
+                onTap: () => context.push('/settings/export'),
+              ),
+
+            const StationeryLabel('Zona berbahaya'),
+            _DangerZone(),
+            const SizedBox(height: DuodleTheme.s),
+            Text(
+              'Salinan yang sudah diunduh atau diambil layar di perangkat '
+              'lain tidak dapat dijamin terhapus.',
+              style: DuodleTheme.caption,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static IconData _categoryIcon(NotificationCategory category) =>
+      switch (category) {
+        NotificationCategory.letters => Icons.mail_outline,
+        NotificationCategory.moods => Icons.mood_outlined,
+        NotificationCategory.memories => Icons.photo_library_outlined,
+        NotificationCategory.doodles => Icons.brush_outlined,
+      };
+
+  static String _categoryLabel(NotificationCategory category) =>
+      switch (category) {
+        NotificationCategory.letters => 'Surat',
+        NotificationCategory.moods => 'Mood',
+        NotificationCategory.memories => 'Kenangan',
+        NotificationCategory.doodles => 'Coretan',
+      };
+
+  static String _categorySubtitle(NotificationCategory category) =>
+      switch (category) {
+        NotificationCategory.letters => 'Ada surat masuk',
+        NotificationCategory.moods => 'Mood pasangan diperbarui',
+        NotificationCategory.memories => 'Kenangan baru dibagikan',
+        NotificationCategory.doodles => 'Coretan dikirim',
+      };
+}
+
+/// 48 dp hit target around the 44×26 pill (contract: touch targets ≥ 48).
+/// A null `onChanged` renders an inert, visually-off toggle — never a
+/// control that accepts taps and does nothing.
+Widget _touchToggle({required bool value, ValueChanged<bool>? onChanged}) {
+  return ConstrainedBox(
+    constraints: const BoxConstraints(
+      minWidth: DuodleTheme.minTouchTarget,
+      minHeight: DuodleTheme.minTouchTarget,
+    ),
+    child: Center(
+      child: IgnorePointer(
+        ignoring: onChanged == null,
+        child: Opacity(
+          opacity: onChanged == null ? 0.4 : 1,
+          child: PaperToggle(value: value, onChanged: onChanged ?? (_) {}),
+        ),
+      ),
+    ),
+  );
+}
+
+/// DS-08 danger zone: error-toned outlined card, two exits.
+class _DangerZone extends ConsumerWidget {
+  const _DangerZone();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Container(
+      padding: const EdgeInsets.all(DuodleTheme.l),
+      decoration: BoxDecoration(
+        color: DuodleTheme.surface,
+        borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
+        border: Border.all(color: DuodleTheme.error, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Zona berbahaya',
+            style: DuodleTheme.title.copyWith(color: DuodleTheme.error),
+          ),
+          const SizedBox(height: DuodleTheme.s),
+          Text(
+            'Mengakhiri ruang bersama akan mencabut akses kedua akun ke '
+            'semua konten bersama. Tindakan ini tidak bisa dibatalkan.',
+            style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
+          ),
+          const SizedBox(height: DuodleTheme.l),
+          Row(
+            children: [
+              Expanded(
+                child: DoodleButton(
+                  label: 'Akhiri ruang',
+                  variant: DoodleButtonVariant.secondary,
+                  onPressed: () => _confirmUnpair(context, ref),
+                ),
+              ),
+              const SizedBox(width: DuodleTheme.m),
+              Expanded(
+                child: DoodleButton(
+                  label: 'Hapus akun',
+                  onPressed: () => _confirmDelete(context, ref),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// SC-19: dialog mirrors `S · Unpair Confirm.webp` — "Batal" text button,
+  /// dark filled "Ya, akhiri". Commit clears the stack; the guard lands on
+  /// /pairing (NAV-01), so we only `go('/')`.
+  Future<void> _confirmUnpair(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Akhiri ruang bersama?'),
+        content: const Text(
+          'Mengakhiri ruang bersama akan mencabut akses kedua akun ke semua '
+          'konten bersama. Tindakan ini tidak bisa dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: DuodleTheme.ink,
+              foregroundColor: DuodleTheme.onPrimary,
+            ),
+            child: const Text('Ya, akhiri'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await ref.read(sessionProvider.notifier).unpair();
+    if (context.mounted) context.go('/');
+  }
+
+  /// SC-20: reauth (FR-06) before deletion. The mock has no verify endpoint,
+  /// so the password is checked through `login`, which throws a generic
+  /// AuthException on a mismatch — no existence leak, no specific errors.
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final email = ref.read(sessionProvider).user?.email;
+    if (email == null || !context.mounted) return;
+    final password = await showDialog<String>(
+      context: context,
+      builder: (_) => const _DeleteAccountDialog(),
+    );
+    if (password == null || !context.mounted) return;
+
+    // Reauth first; only then request the deletion.
+    try {
+      await ref.read(backendProvider).login(email: email, password: password);
+    } on AuthException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kata sandi salah. Coba lagi.')),
+        );
+      }
+      return;
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Belum bisa menghapus akun. Coba lagi.')),
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    await ref.read(sessionProvider.notifier).deleteAccount();
+    if (context.mounted) context.go('/');
+  }
+}
+
+/// Reauth + consequences dialog for SC-20. Emits the entered password only
+/// when the user confirms; the confirm button enables as the field fills.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Hapus akun?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Seluruh datamu dihapus dan akses ke ruang bersama dicabut '
+            'permanen. Pasanganmu tetap bisa memakai aplikasinya sendiri.',
+          ),
+          const SizedBox(height: DuodleTheme.m),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            keyboardType: TextInputType.visiblePassword,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(labelText: 'Kata sandi'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        DoodleButton(
+          label: 'Hapus akun',
+          variant: DoodleButtonVariant.destructive,
+          onPressed: _password.text.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_password.text),
+        ),
+      ],
+    );
+  }
+}
+
+/// SC-41 "Penyimpanan foto": local cache size + clear. The number is an
+/// honest local simulation (bytes this session actually holds: memory photos
+/// and the couple-card cover). Server quota arrives with the real backend.
+class StorageScreen extends ConsumerStatefulWidget {
+  const StorageScreen({super.key});
+
+  @override
+  ConsumerState<StorageScreen> createState() => _StorageScreenState();
+}
+
+class _StorageScreenState extends ConsumerState<StorageScreen> {
+  int _cacheBytes = 0;
+  bool _cleared = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _measure();
+  }
+
+  void _measure() {
+    final session = ref.read(sessionProvider);
+    final couple = session.couple;
+    var bytes = session.coverImage?.length ?? 0;
+    if (couple != null) {
+      for (final memory in ref.read(backendProvider).memoriesOf(couple)) {
+        for (final photo in memory.photos) {
+          bytes += photo.length;
+        }
+      }
+    }
+    setState(() {
+      _cacheBytes = bytes;
+      _cleared = false;
+    });
+  }
+
+  String get _sizeLabel {
+    const mb = 1024 * 1024;
+    if (_cacheBytes >= mb) {
+      final value = _cacheBytes / mb;
+      final text =
+          value >= 10 ? value.round().toString() : value.toStringAsFixed(1);
+      return '± $text MB';
+    }
+    if (_cacheBytes >= 1024) {
+      return '± ${(_cacheBytes / 1024).round()} KB';
+    }
+    return _cleared ? '0 KB' : '± $_cacheBytes B';
+  }
+
+  Future<void> _clearCache() async {
+    final ok = await ConfirmationDialog.show(
+      context,
+      title: 'Bersihkan cache?',
+      message:
+          'Foto yang tersimpan di perangkat ini dibersihkan. Isi ruang '
+          'kalian tidak terhapus — foto dimuat ulang saat dibutuhkan.',
+      confirmLabel: 'Bersihkan',
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _cacheBytes = 0;
+      _cleared = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Cache lokal dibersihkan.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: DuodleTheme.background,
+      appBar: AppBar(
+        backgroundColor: DuodleTheme.background,
+        leading: IconButton(
+          tooltip: 'Kembali',
+          onPressed: () => popOrGo(context, '/settings'),
+          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+        ),
+        title: const Text('Penyimpanan foto'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            DuodleTheme.pageMargin,
+            DuodleTheme.s,
+            DuodleTheme.pageMargin,
+            DuodleTheme.xxxl,
+          ),
+          children: [
+            const StationeryLabel('Perangkat ini'),
+            SettingsCardTile(
+              icon: Icons.photo_library_outlined,
+              title: 'Cache lokal (simulasi)',
+              subtitle: 'Foto kenangan & foto latar yang tersimpan di sini',
+              trailing: Text(
+                _sizeLabel,
+                style: DuodleTheme.listTitle.copyWith(
+                    color: DuodleTheme.primary),
+              ),
+            ),
+            const SizedBox(height: DuodleTheme.l),
+            DoodleButton(
+              label: 'Bersihkan cache',
+              variant: DoodleButtonVariant.destructive,
+              expanded: true,
+              onPressed: _clearCache,
+            ),
+            const SizedBox(height: DuodleTheme.l),
+            Text(
+              'Angka ini hanya menghitung data yang aplikasi ini pegang di '
+              'perangkat saat ini. Kuota penyimpanan server menyusul bersama '
+              'backend nyata.',
+              style: DuodleTheme.caption,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

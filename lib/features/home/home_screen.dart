@@ -3,18 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import 'place_card.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
+import '../../shared/format.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../letters/letters_provider.dart';
 import '../mood/mood_provider.dart';
 import '../mood/mood_sheet.dart' show showMoodSheet;
 
-/// DS-04 Home per duodle.pen: greeting + avatar dots, counter card, today's
-/// moods, shared place, home-widget teaser and letters shortcut. Days
-/// together is the visual focus; no judgment copy about missing moods.
+/// DS-04 Home + S · Home Offline per duodle.pen (SC-10).
+///
+/// Greeting with couple avatar dots → Kita, the day counter as visual focus,
+/// today's moods (own editable, partner read-only) and one letters shortcut.
+/// Flagged surfaces (places, home widget) are not rendered at all, and every
+/// control navigates or mutates — no dead buttons, no judgment copy.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -24,6 +27,8 @@ class HomeScreen extends ConsumerWidget {
     final user = session.user;
     final couple = session.couple;
 
+    // Defensive branch: the router guard normally never lets Home render
+    // without an active couple (NAV-01).
     if (user == null || couple == null || !session.isPaired) {
       return const Scaffold(
         body: EmptyState(
@@ -33,19 +38,24 @@ class HomeScreen extends ConsumerWidget {
       );
     }
 
-    final backend = ref.read(backendProvider);
-    final days = backend.daysTogether(couple);
-    final letters = ref.watch(lettersProvider);
-    final todaysMoods = ref.watch(moodsProvider);
-    final unread = letters
-        .where((l) => l.senderId != user.id && !l.read)
-        .length;
-    final myMood = todaysMoods.where((m) => m.authorId == user.id).firstOrNull;
-    final partnerMood = todaysMoods
-        .where((m) => m.authorId != user.id)
-        .firstOrNull;
+    final offline = session.offline;
+    final days = ref.read(backendProvider).daysTogether(couple);
+    final startDate = couple.relationshipStartDate;
     final partnerName = couple.partnerName ?? 'Raka';
+    final letters = ref.watch(lettersProvider);
+    final moods = ref.watch(moodsProvider);
     final now = DateTime.now();
+
+    final myMood = moods.where((m) => m.authorId == user.id).firstOrNull;
+    final partnerMood = moods.where((m) => m.authorId != user.id).firstOrNull;
+
+    // lettersProvider is newest-first, so the first unread is the newest.
+    final newestUnread = letters
+        .where((l) => l.senderId != user.id && !l.read)
+        .firstOrNull;
+    final hasPendingOutgoing = letters.any(
+      (l) => l.status == LetterStatus.pending,
+    );
 
     return Scaffold(
       backgroundColor: DuodleTheme.background,
@@ -59,7 +69,7 @@ class HomeScreen extends ConsumerWidget {
             104,
           ),
           children: [
-            // Greeting row with couple avatar dots (tap -> Us).
+            // ── Greeting + overlapping couple dots (→ SC-15) ────────────────
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -72,52 +82,36 @@ class HomeScreen extends ConsumerWidget {
                         style: DuodleTheme.listSubtitle,
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        'Halo, kalian!',
-                        style: DuodleTheme.h1,
-                      ),
+                      Text('Halo, kalian!', style: DuodleTheme.h1),
                     ],
                   ),
                 ),
-                InkWell(
-                  onTap: () => context.go('/us'),
-                  borderRadius: BorderRadius.circular(24),
-                  child: Padding(
-                    padding: const EdgeInsets.all(DuodleTheme.xs),
-                    child: Row(
-                      children: [
-                        Stack(
+                Semantics(
+                  button: true,
+                  label: 'Buka Kita',
+                  child: InkWell(
+                    onTap: () => context.go('/us'),
+                    borderRadius: BorderRadius.circular(DuodleTheme.m),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: DuodleTheme.minTouchTarget,
+                        minWidth: 48,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: DuodleTheme.s,
+                          vertical: DuodleTheme.xs,
+                        ),
+                        child: Row(
                           children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: const BoxDecoration(
-                                color: DuodleTheme.olive,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            Positioned(
-                              left: 0,
-                              child: Container(
-                                width: 30,
-                                height: 30,
-                                decoration: BoxDecoration(
-                                  color: DuodleTheme.peach,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: DuodleTheme.background,
-                                    width: 2,
-                                  ),
-                                ),
-                              ),
+                            const _CoupleDots(),
+                            const Icon(
+                              Icons.chevron_right,
+                              color: DuodleTheme.muted,
                             ),
                           ],
                         ),
-                        const Icon(
-                          Icons.chevron_right,
-                          color: DuodleTheme.muted,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -125,8 +119,12 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: DuodleTheme.l),
 
-            // Counter card — the visual focus.
+            // ── Counter card: the visual focus (SC-10 → SC-16 when unset) ───
             _PaperBox(
+              // Tappable only in the empty-date state: one CTA per affordance.
+              onTap: startDate == null
+                  ? () => context.push('/us/relationship-date')
+                  : null,
               padding: const EdgeInsets.symmetric(
                 horizontal: DuodleTheme.l,
                 vertical: DuodleTheme.xl,
@@ -150,20 +148,36 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: DuodleTheme.m),
-                  Text(
-                    '$days hari bersama',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: DuodleTheme.fontDisplay,
-                      fontSize: 34,
-                      color: DuodleTheme.primary,
+                  if (startDate != null) ...[
+                    Text(
+                      '$days hari bersama',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: DuodleTheme.fontDisplay,
+                        fontSize: 34,
+                        height: 1.1,
+                        color: DuodleTheme.primary,
+                      ),
                     ),
-                  ),
-                  if (couple.relationshipStartDate != null) ...[
                     const SizedBox(height: DuodleTheme.xs),
                     Text(
-                      'Sejak '
-                      '${DateFormat('d MMMM yyyy', 'id').format(couple.relationshipStartDate!)}',
+                      'Sejak ${DateFormat('d MMMM yyyy', 'id').format(startDate)}',
+                      style: DuodleTheme.listSubtitle,
+                    ),
+                  ] else ...[
+                    Text(
+                      'Tentukan tanggal kalian',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: DuodleTheme.fontDisplay,
+                        fontSize: 28,
+                        height: 1.15,
+                        color: DuodleTheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: DuodleTheme.xs),
+                    Text(
+                      'Ketuk untuk mulai menghitung hari.',
                       style: DuodleTheme.listSubtitle,
                     ),
                   ],
@@ -172,121 +186,64 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: DuodleTheme.xl),
 
-            // Today's moods.
+            // ── Suasana hari ini (SC-11 via the mood sheet) ─────────────────
             _SectionHead(
               title: 'Suasana hari ini',
               trailing: myMood?.updatedAt == null
                   ? null
                   : Text(
-                      'Diperbarui ${DateFormat.Hm().format(myMood!.updatedAt!)}',
+                      // Offline: cached values stay visible but are labelled
+                      // honestly (S · Home Offline).
+                      '${offline ? 'Disimpan' : 'Diperbarui'} '
+                      '${timeLabel(myMood!.updatedAt!)}',
                       style: DuodleTheme.listSubtitle,
                     ),
             ),
             const SizedBox(height: DuodleTheme.m),
-            Row(
-              children: [
-                Expanded(
-                  child: _MoodCard(
-                    label: 'Kamu',
-                    mood: myMood,
-                    tint: DuodleTheme.vanilla,
-                    status: partnerMood == null
-                        ? null
-                        : 'Belum dibagikan ke $partnerName',
-                    onTap: () => showMoodSheet(context),
-                  ),
-                ),
-                const SizedBox(width: DuodleTheme.m),
-                Expanded(
-                  child: _MoodCard(
-                    label: partnerName,
-                    mood: partnerMood,
-                    tint: DuodleTheme.peach,
-                    status: partnerMood?.updatedAt == null
-                        ? null
-                        : 'Barusan',
-                    onTap: null,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: DuodleTheme.xl),
-
-            // Shared place.
-            const _SectionHead(
-              title: 'Tempat bersama',
-              trailing: Text('2 hari lalu', style: DuodleTheme.listSubtitle),
-            ),
-            const SizedBox(height: DuodleTheme.m),
-            const PlaceCard(),
-            const SizedBox(height: DuodleTheme.xl),
-
-            // Home widget teaser.
-            const _SectionHead(
-              title: 'Widget layar utama',
-              trailing: Text('Belum dipasang', style: DuodleTheme.listSubtitle),
-            ),
-            const SizedBox(height: DuodleTheme.m),
-            _PaperBox(
-              onTap: () => context.push('/widget-preview'),
+            IntrinsicHeight(
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: DuodleTheme.ink,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Text(
-                          '248',
-                          style: TextStyle(
-                            color: DuodleTheme.honey,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          'hari',
-                          style: TextStyle(
-                            color: DuodleTheme.onPrimary,
-                            fontSize: 9,
-                          ),
-                        ),
-                      ],
+                  Expanded(
+                    child: _MoodCard(
+                      label: 'Kamu',
+                      icon: Icons.person_outline,
+                      mood: myMood,
+                      tint: DuodleTheme.vanilla,
+                      emptyLabel: 'Belum dipilih',
+                      // DS-04: a saved own mood reads "Hanya kamu" — never
+                      // "dibagikan" before the sheet commits (SC-11).
+                      status: myMood == null ? null : 'Hanya kamu',
+                      onTap: () => showMoodSheet(context),
                     ),
                   ),
                   const SizedBox(width: DuodleTheme.m),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Ringkasan hari kalian',
-                            style: DuodleTheme.listTitle),
-                        SizedBox(height: 2),
-                        Text('Dua ukuran · isi tetap privat',
-                            style: DuodleTheme.listSubtitle),
-                      ],
+                  Expanded(
+                    child: _MoodCard(
+                      label: partnerName,
+                      icon: Icons.volunteer_activism_outlined,
+                      mood: partnerMood,
+                      tint: DuodleTheme.peach,
+                      emptyLabel: 'Belum ada mood',
+                      status: _partnerStatus(partnerMood, offline: offline),
+                      // Read-only display card: no ripple, no navigation.
+                      onTap: null,
                     ),
-                  ),
-                  _PillButton(
-                    label: 'Pasang',
-                    filled: true,
-                    onTap: () => context.push('/widget-preview'),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: DuodleTheme.xl),
 
-            // Letters shortcut.
-            Text('Surat kecil', style: DuodleTheme.h2),
+            // ── Surat kecil (SC-14 on card tap, SC-13 on Tulis) ─────────────
+            const _SectionHead(title: 'Surat kecil'),
             const SizedBox(height: DuodleTheme.m),
             _PaperBox(
               color: DuodleTheme.blush,
-              onTap: () => context.go('/letters'),
+              // Unread letter → its detail; otherwise the card is not a button.
+              onTap: newestUnread == null
+                  ? null
+                  : () => context.push('/letters/${newestUnread.id}'),
               child: Row(
                 children: [
                   Container(
@@ -297,7 +254,7 @@ class HomeScreen extends ConsumerWidget {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      unread > 0
+                      newestUnread != null
                           ? Icons.mark_email_unread_outlined
                           : Icons.mail_outline_rounded,
                       size: 20,
@@ -310,32 +267,101 @@ class HomeScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          unread > 0
+                          newestUnread != null
                               ? 'Ada surat untukmu'
-                              : 'Belum ada surat',
+                              : letters.isEmpty
+                              ? 'Belum ada surat'
+                              : 'Tidak ada surat baru',
                           style: DuodleTheme.listTitle,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          unread > 0
-                              ? 'dari $partnerName · baru saja'
+                          newestUnread != null
+                              // Timestamps cannot be verified offline.
+                              ? (offline
+                                    ? 'Menunggu koneksi'
+                                    : 'dari ${newestUnread.senderName} · '
+                                          '${_agoLabel(newestUnread.createdAt, now)}')
+                              : hasPendingOutgoing
+                              ? 'Menunggu koneksi'
                               : 'Tulis sesuatu untuk pasanganmu.',
                           style: DuodleTheme.listSubtitle,
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: DuodleTheme.s),
                   _PillButton(
                     label: 'Tulis',
                     icon: Icons.edit_outlined,
                     filled: true,
-                    onTap: () => context.push('/letters/compose'),
+                    onTap: () => context.push('/letters/new?from=/home'),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Partner mood freshness. Never claims "Barusan" while offline, and says
+  /// nothing when there is no partner mood to show.
+  static String? _partnerStatus(MoodEntry? mood, {required bool offline}) {
+    if (mood == null) return null;
+    final at = mood.updatedAt;
+    if (offline) {
+      return at == null ? 'Menunggu koneksi' : 'Disimpan ${timeLabel(at)}';
+    }
+    if (at == null) return 'Barusan';
+    return DateTime.now().difference(at).inMinutes < 2
+        ? 'Barusan'
+        : timeLabel(at);
+  }
+}
+
+/// Relative Indonesian time label for letter metadata.
+String _agoLabel(DateTime when, DateTime now) {
+  final diff = now.difference(when);
+  if (diff.inMinutes < 1) return 'baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+  if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+  return dayMonthLabel(when);
+}
+
+/// Two overlapping discs (peach in front, olive behind) — the couple mark.
+class _CoupleDots extends StatelessWidget {
+  const _CoupleDots();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 46,
+      height: 30,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 16,
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: const BoxDecoration(
+                color: DuodleTheme.olive,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: DuodleTheme.peach,
+              shape: BoxShape.circle,
+              border: Border.all(color: DuodleTheme.background, width: 2),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -359,7 +385,8 @@ class _SectionHead extends StatelessWidget {
   }
 }
 
-/// Rounded paper box used across Home cards.
+/// Rounded paper box used across Home cards. Without `onTap` it renders no
+/// ink response at all, so a display card never looks like a button.
 class _PaperBox extends StatelessWidget {
   const _PaperBox({
     required this.child,
@@ -375,26 +402,26 @@ class _PaperBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(DuodleTheme.cardRadius);
+    final box = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: DuodleTheme.line, width: 1.5),
+      ),
+      child: child,
+    );
     return Material(
       color: color ?? DuodleTheme.surface,
-      borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
-            border: Border.all(color: DuodleTheme.line, width: 1.5),
-          ),
-          child: child,
-        ),
-      ),
+      borderRadius: radius,
+      child: onTap == null
+          ? box
+          : InkWell(onTap: onTap, borderRadius: radius, child: box),
     );
   }
 }
 
-/// Small pill button (Pasang / Tulis).
+/// Small pill button (Tulis). Meets the 48 dp minimum touch target (§4.3).
 class _PillButton extends StatelessWidget {
   const _PillButton({
     required this.label,
@@ -414,44 +441,58 @@ class _PillButton extends StatelessWidget {
         ? FilledButton.styleFrom(
             backgroundColor: DuodleTheme.primary,
             foregroundColor: DuodleTheme.onPrimary,
+            minimumSize: const Size(0, DuodleTheme.minTouchTarget),
+            padding: const EdgeInsets.symmetric(horizontal: DuodleTheme.l),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DuodleTheme.chipRadius),
+            ),
           )
         : OutlinedButton.styleFrom(
             foregroundColor: DuodleTheme.ink,
             side: const BorderSide(color: DuodleTheme.line),
+            minimumSize: const Size(0, DuodleTheme.minTouchTarget),
+            padding: const EdgeInsets.symmetric(horizontal: DuodleTheme.l),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DuodleTheme.chipRadius),
+            ),
           );
-    final button = filled
-        ? FilledButton.icon(
-            onPressed: onTap,
-            icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 15),
-            label: Text(label),
-            style: style,
-          )
-        : OutlinedButton.icon(
-            onPressed: onTap,
-            icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 15),
-            label: Text(label),
-            style: style,
+    final child = icon == null
+        ? Text(label)
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label),
+              const SizedBox(width: DuodleTheme.xs),
+              Icon(icon, size: 16),
+            ],
           );
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 36),
-      child: button,
+      constraints: const BoxConstraints(minHeight: DuodleTheme.minTouchTarget),
+      child: filled
+          ? FilledButton(onPressed: onTap, style: style, child: child)
+          : OutlinedButton(onPressed: onTap, style: style, child: child),
     );
   }
 }
 
-/// Mood card used in the "Suasana hari ini" row.
+/// Mood card used in the "Suasana hari ini" row. `onTap == null` renders a
+/// plain read-only display card (the partner side per DS-04).
 class _MoodCard extends StatelessWidget {
   const _MoodCard({
     required this.label,
+    required this.icon,
     required this.mood,
     required this.tint,
+    required this.emptyLabel,
     required this.status,
     required this.onTap,
   });
 
   final String label;
+  final IconData icon;
   final MoodEntry? mood;
   final Color tint;
+  final String emptyLabel;
   final String? status;
   final VoidCallback? onTap;
 
@@ -469,20 +510,21 @@ class _MoodCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                label == 'Kamu'
-                    ? Icons.person_outline
-                    : Icons.volunteer_activism_outlined,
-                size: 16,
-                color: DuodleTheme.ink,
-              ),
+              Icon(icon, size: 16, color: DuodleTheme.ink),
               const SizedBox(width: DuodleTheme.xs),
-              Text(label, style: DuodleTheme.listTitle),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DuodleTheme.listTitle,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: DuodleTheme.s),
           Text(
-            code?.label ?? 'Belum ada mood',
+            code?.label ?? emptyLabel,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -491,13 +533,15 @@ class _MoodCard extends StatelessWidget {
               color: DuodleTheme.ink,
             ),
           ),
-          const SizedBox(height: DuodleTheme.xs),
-          Text(
-            status ?? 'Belum berbagi hari ini',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: DuodleTheme.listSubtitle,
-          ),
+          if (status != null) ...[
+            const SizedBox(height: DuodleTheme.xs),
+            Text(
+              status!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DuodleTheme.listSubtitle,
+            ),
+          ],
         ],
       ),
     );

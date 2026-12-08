@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:material_ui/material_ui.dart' show ChangeNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/feature_flags.dart';
 import '../data/mock_backend.dart';
 import '../data/models.dart';
 
@@ -15,6 +17,7 @@ class SessionState {
     this.phase = SessionPhase.unauthenticated,
     this.offline = false,
     this.coverImage,
+    this.pendingInvite,
   });
 
   final UserProfile? user;
@@ -22,11 +25,19 @@ class SessionState {
   final SessionPhase phase;
   final bool offline;
 
+  /// SC-07: an invite this user created that the partner has not joined.
+  /// NAV-01 resumes the waiting screen instead of dropping back to SC-06.
+  final InviteInfo? pendingInvite;
+
   /// Optional background photo of the Us header (picked via image picker,
   /// session-scoped until the backend persists media_objects).
   final Uint8List? coverImage;
 
   bool get isPaired => couple?.state == CoupleState.active;
+
+  /// SC-06/SC-07: signed in, no active room.
+  bool get isUnpaired =>
+      phase == SessionPhase.authenticated && couple?.state != CoupleState.active;
 
   SessionState copyWith({
     UserProfile? user,
@@ -34,13 +45,16 @@ class SessionState {
     SessionPhase? phase,
     bool? offline,
     Uint8List? coverImage,
+    InviteInfo? pendingInvite,
     bool removeCover = false,
+    bool clearInvite = false,
   }) => SessionState(
     user: user ?? this.user,
     couple: couple ?? this.couple,
     phase: phase ?? this.phase,
     offline: offline ?? this.offline,
     coverImage: removeCover ? null : (coverImage ?? this.coverImage),
+    pendingInvite: clearInvite ? null : (pendingInvite ?? this.pendingInvite),
   );
 
   /// Clears session AND cached private data (SEC-07 / FR-01).
@@ -48,10 +62,37 @@ class SessionState {
       const SessionState(phase: SessionPhase.unauthenticated);
 }
 
+/// NAV-01: GoRouter re-evaluates its redirect whenever the session changes.
+/// Screens must not hardcode post-action destinations — the guard owns them.
+class SessionRefresh extends ChangeNotifier {
+  void pulse() => notifyListeners();
+}
+
 class SessionController extends StateNotifier<SessionState> {
-  SessionController(this._backend) : super(const SessionState());
+  SessionController(this._backend, this._refresh) : super(const SessionState());
 
   final MockBackend _backend;
+  final SessionRefresh _refresh;
+
+  @override
+  set state(SessionState value) {
+    super.state = value;
+    _refresh.pulse();
+  }
+
+  /// SC-00 bootstrap: resolve session + membership. A network failure here
+  /// is NOT a logout (NAV-01); the mock backend is synchronous.
+  Future<void> bootstrap() async {
+    final user = state.user;
+    if (user == null) return;
+    final couple = _backend.coupleOf(user.id);
+    final invite = _backend.pendingInviteOf(user.id);
+    state = state.copyWith(
+      couple: couple,
+      pendingInvite: invite,
+      clearInvite: invite == null,
+    );
+  }
 
   Future<void> register({
     required String email,
@@ -72,17 +113,48 @@ class SessionController extends StateNotifier<SessionState> {
     state = SessionState(
       user: user,
       couple: couple,
+      pendingInvite: _backend.pendingInviteOf(user.id),
       phase: SessionPhase.authenticated,
     );
   }
 
   Future<void> sendPasswordReset(String email) => _backend.resetPassword(email);
 
+  /// SC-07: create (or resume) a pending invite for this account.
+  Future<InviteInfo> createInvite() async {
+    final user = state.user;
+    if (user == null) throw StateError('Sesi tidak valid.');
+    final invite = await _backend.createInvite(user);
+    state = state.copyWith(pendingInvite: invite);
+    return invite;
+  }
+
+  /// SC-07: cancel/revoke the invite → back to SC-06.
+  Future<void> cancelInvite() async {
+    final user = state.user;
+    final invite = state.pendingInvite;
+    if (user != null && invite != null) {
+      _backend.cancelInvite(invite.code, user.id);
+    }
+    state = state.copyWith(clearInvite: true);
+  }
+
   Future<void> refreshCouple() async {
     final user = state.user;
     if (user == null) return;
     final couple = _backend.coupleOf(user.id);
-    state = state.copyWith(couple: couple);
+    state = state.copyWith(
+      couple: couple,
+      clearInvite: couple?.state == CoupleState.active,
+    );
+  }
+
+  /// SC-09 accept: the invite is consumed and the room becomes active.
+  Future<void> acceptPairing(String code) async {
+    final user = state.user;
+    if (user == null) return;
+    await _backend.acceptInvite(acceptor: user, code: code);
+    await refreshCouple();
   }
 
   Future<void> setRelationshipStart(DateTime date) async {
@@ -137,8 +209,26 @@ class SessionController extends StateNotifier<SessionState> {
 
 final backendProvider = Provider<MockBackend>((ref) => MockBackend());
 
-final sessionProvider = StateNotifierProvider<SessionController, SessionState>((
-  ref,
-) {
-  return SessionController(ref.read(backendProvider));
+final sessionRefreshProvider = Provider<SessionRefresh>((ref) {
+  final refresh = SessionRefresh();
+  ref.onDispose(refresh.dispose);
+  return refresh;
 });
+
+final sessionProvider =
+    StateNotifierProvider<SessionController, SessionState>((ref) {
+      return SessionController(
+        ref.read(backendProvider),
+        ref.read(sessionRefreshProvider),
+      );
+    });
+
+/// Convenience: whether a guarded feature is both flagged on and available
+/// for the current session (SC-32/SC-38/SC-42 entries).
+final placesEnabledProvider = Provider<bool>(
+  (ref) => ref.watch(featureFlagsProvider).places,
+);
+
+final homeWidgetEnabledProvider = Provider<bool>(
+  (ref) => ref.watch(featureFlagsProvider).homeWidget,
+);

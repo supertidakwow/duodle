@@ -9,6 +9,13 @@ import '../../core/session/session_controller.dart';
 class LettersNotifier extends StateNotifier<List<Letter>> {
   LettersNotifier(this._ref) : super(const []) {
     _refresh();
+    // FR-24 / NAV-06: reload on reconnect, token refresh or pairing change.
+    _ref.listen(sessionProvider, (previous, next) {
+      if (previous?.couple?.id != next.couple?.id ||
+          previous?.phase != next.phase) {
+        _refresh();
+      }
+    });
   }
 
   final Ref _ref;

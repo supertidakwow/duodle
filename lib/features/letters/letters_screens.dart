@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,12 +8,21 @@ import 'package:intl/intl.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
+import '../../shared/nav.dart';
+import '../../shared/widgets/confirmation_dialog.dart';
+import '../../shared/widgets/doodle_button.dart';
 import '../../shared/widgets/empty_state.dart';
 import 'letters_provider.dart';
 
-/// DS-06 Letters / F05 (P0): letter list with envelope discs, sender title,
-/// preview and timestamp. Unread, pending and failed are distinguished by
-/// icon + label, never color alone. No read-receipt pressure on the sender.
+/// SC-12 / DS-06 + S · Letters Empty (P0): letter list with direction labels
+/// (`Dari <name>` / `Untuk <name>`), preview, timestamp and pending/failed
+/// states carried by icon + text, never color alone. Unread is a local-only
+/// marker — no read receipt is ever sent to the sender (FR-09/FR-10).
+///
+/// This is a tab root: no back arrow in the header (NAV-02 — Android back
+/// from a non-home root goes to Beranda via the shell/router). Exactly ONE
+/// "Tulis" CTA is visible at a time: the header pill on the populated list,
+/// the single empty-state CTA when there are no letters (S · Letters Empty).
 class LettersScreen extends ConsumerWidget {
   const LettersScreen({super.key});
 
@@ -20,6 +31,8 @@ class LettersScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final letters = ref.watch(lettersProvider);
     final user = session.user;
+    final partnerName = session.couple?.partnerName;
+    final isEmpty = letters.isEmpty;
 
     return Scaffold(
       backgroundColor: DuodleTheme.background,
@@ -27,51 +40,47 @@ class LettersScreen extends ConsumerWidget {
         bottom: false,
         child: Column(
           children: [
-            // Header: back + title + Tulis pill (DS-06).
+            // Header: title + ONE "Tulis" pill (hidden while the empty
+            // state shows its own single CTA — no duplicate CTAs).
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                DuodleTheme.s,
+                DuodleTheme.pageMargin,
                 DuodleTheme.s,
                 DuodleTheme.pageMargin,
                 DuodleTheme.s,
               ),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Kembali',
-                    onPressed: () => context.go('/home'),
-                    icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
-                  ),
-                  Expanded(
-                    child: Text('Surat', style: DuodleTheme.h1),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => context.push('/letters/compose'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: DuodleTheme.primary,
-                      foregroundColor: DuodleTheme.onPrimary,
-                      shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: DuodleTheme.l,
-                        vertical: DuodleTheme.s,
+                  Expanded(child: Text('Surat', style: DuodleTheme.h1)),
+                  if (!isEmpty)
+                    FilledButton.icon(
+                      onPressed: () => context.push('/letters/new'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: DuodleTheme.primary,
+                        foregroundColor: DuodleTheme.onPrimary,
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: DuodleTheme.l,
+                          vertical: DuodleTheme.s,
+                        ),
                       ),
+                      icon: const Icon(Icons.edit_outlined, size: 15),
+                      label: const Text('Tulis'),
                     ),
-                    icon: const Icon(Icons.edit_outlined, size: 15),
-                    label: const Text('Tulis'),
-                  ),
                 ],
               ),
             ),
             Expanded(
-              child: letters.isEmpty
+              child: isEmpty
                   ? EmptyState(
-                      icon: Icons.mail_outline_rounded,
+                      icon: Icons.edit_outlined,
                       title: 'Belum ada surat',
                       message: 'Tulis sesuatu untuk pasanganmu.',
-                      ctaLabel: 'Tulis surat',
-                      onCta: () => context.push('/letters/compose'),
+                      ctaLabel: 'Tulis surat pertama',
+                      onCta: () => context.push('/letters/new'),
                     )
                   : ListView.separated(
+                      // Newest first (lettersOf already sorts createdAt desc).
                       padding: const EdgeInsets.fromLTRB(
                         DuodleTheme.pageMargin,
                         0,
@@ -84,18 +93,20 @@ class LettersScreen extends ConsumerWidget {
                       itemBuilder: (context, i) {
                         final letter = letters[i];
                         final isMine = letter.senderId == user?.id;
+                        // Unread is a local-only marker (no receipts).
                         final unread = !isMine && !letter.read;
                         return LetterTile(
                           letter: letter,
                           isMine: isMine,
                           unread: unread,
-                          onTap: () async {
+                          partnerName: partnerName,
+                          onTap: () {
                             if (unread) {
                               ref
                                   .read(lettersProvider.notifier)
                                   .markRead(letter.id);
                             }
-                            await context.push('/letters/${letter.id}');
+                            context.push('/letters/${letter.id}');
                           },
                         );
                       },
@@ -108,19 +119,25 @@ class LettersScreen extends ConsumerWidget {
   }
 }
 
-/// LetterTile variants: unread (highlighted border), read, pending, failed.
+/// PRD-Design §7 LetterTile variants: unread, read, pending, failed.
+/// Every state pairs an icon with a text label so meaning never relies on
+/// color alone (DG-06).
 class LetterTile extends StatelessWidget {
   const LetterTile({
     super.key,
     required this.letter,
     required this.isMine,
     required this.unread,
+    this.partnerName,
     this.onTap,
   });
 
   final Letter letter;
   final bool isMine;
   final bool unread;
+
+  /// Recipient name for outgoing letters (`Untuk <name>`).
+  final String? partnerName;
   final VoidCallback? onTap;
 
   @override
@@ -130,9 +147,9 @@ class LetterTile extends StatelessWidget {
 
     // Variant visuals (icon + border + fill), all theme tokens.
     final (IconData icon, Color discColor, Color iconColor) = failed
-        ? (Icons.priority_high_rounded, DuodleTheme.vanilla, DuodleTheme.error)
+        ? (Icons.error_outline, DuodleTheme.vanilla, DuodleTheme.error)
         : pending
-        ? (Icons.schedule_outlined, DuodleTheme.vanilla, DuodleTheme.primary)
+        ? (Icons.schedule_outlined, DuodleTheme.vanilla, DuodleTheme.warning)
         : unread
         ? (
             Icons.mark_email_unread_outlined,
@@ -141,14 +158,15 @@ class LetterTile extends StatelessWidget {
           )
         : (Icons.mail_outline_rounded, DuodleTheme.vanilla, DuodleTheme.primary);
 
-    final borderColor = unread || failed
-        ? DuodleTheme.primary.withValues(alpha: 0.55)
-        : DuodleTheme.line;
-    final fill = unread ? DuodleTheme.blush.withValues(alpha: 0.45) : DuodleTheme.surface;
+    final borderColor = unread
+        ? DuodleTheme.primary
+        : DuodleTheme.outlineDecorative;
+    final fill = unread ? DuodleTheme.blush : DuodleTheme.surface;
 
+    // Direction label per SC-12: "Dari <name>" / "Untuk <name>".
     final title = isMine
-        ? 'Surat untuk pasangan'
-        : 'Surat dari ${letter.senderName}';
+        ? 'Untuk ${partnerName ?? 'pasanganmu'}'
+        : 'Dari ${letter.senderName}';
     final preview = failed
         ? 'Belum terkirim. Coba lagi.'
         : pending
@@ -165,7 +183,10 @@ class LetterTile extends StatelessWidget {
           padding: const EdgeInsets.all(DuodleTheme.l),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
-            border: Border.all(color: borderColor, width: 1.5),
+            border: Border.all(
+              color: borderColor,
+              width: unread ? 1.5 : 1,
+            ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,7 +212,9 @@ class LetterTile extends StatelessWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: DuodleTheme.listTitle.copyWith(fontSize: 15),
+                            style: DuodleTheme.listTitle.copyWith(
+                              fontSize: 15,
+                            ),
                           ),
                         ),
                         if (unread)
@@ -230,11 +253,33 @@ class LetterTile extends StatelessWidget {
                           .format(letter.createdAt),
                       style: DuodleTheme.listSubtitle.copyWith(fontSize: 11),
                     ),
-                    if (pending) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'Barusan · offline',
-                        style: DuodleTheme.listSubtitle.copyWith(fontSize: 11),
+                    // Pending/failed status: icon + text, never color alone.
+                    if (pending || failed) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            pending
+                                ? Icons.wifi_off_outlined
+                                : Icons.error_outline,
+                            size: 14,
+                            color: pending
+                                ? DuodleTheme.warning
+                                : DuodleTheme.error,
+                          ),
+                          const SizedBox(width: DuodleTheme.xs),
+                          Text(
+                            pending
+                                ? 'Barusan · menunggu koneksi'
+                                : 'Gagal terkirim · coba lagi',
+                            style: DuodleTheme.listSubtitle.copyWith(
+                              fontSize: 11,
+                              color: pending
+                                  ? DuodleTheme.warning
+                                  : DuodleTheme.error,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ],
@@ -248,11 +293,37 @@ class LetterTile extends StatelessWidget {
   }
 }
 
-/// Letter detail on a readable paper surface; long text scrolls.
+/// SC-14 / DS-06b (P0): letter detail on a paper sheet — sender, time,
+/// long-form Gaegu body and an honest status footnote for own letters.
+/// Author delete lives in the overflow menu (⋮ → "Hapus surat") with a
+/// confirmation, never a bare trash icon. This surface is outside the shell:
+/// Back only, no navbar (NAV-10).
 class LetterDetailScreen extends ConsumerWidget {
   const LetterDetailScreen({super.key, required this.letterId});
 
   final String letterId;
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    String letterId,
+  ) async {
+    final confirmed = await ConfirmationDialog.show(
+      context,
+      title: 'Hapus surat?',
+      message:
+          'Surat yang dihapus tidak dapat dikembalikan dan akan hilang dari '
+          'ruang kalian.',
+      confirmLabel: 'Hapus',
+      variant: ConfirmationVariant.destructive,
+    );
+    if (!confirmed || !context.mounted) return;
+    await ref.read(lettersProvider.notifier).delete(letterId);
+    if (context.mounted) {
+      // Delete → back to origin, falling back to the list (SC-14).
+      popOrGo(context, '/letters');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -261,82 +332,144 @@ class LetterDetailScreen extends ConsumerWidget {
     final user = session.user;
     final letter = letters.where((l) => l.id == letterId).firstOrNull;
 
+    // Missing/deleted letter: generic empty state with ONE "Kembali" action.
     if (letter == null) {
-      return const Scaffold(
-        body: EmptyState(
-          title: 'Surat tidak ditemukan',
-          message: 'Surat mungkin sudah dihapus pengirimnya.',
+      return Scaffold(
+        backgroundColor: DuodleTheme.background,
+        appBar: AppBar(
+          backgroundColor: DuodleTheme.background,
+          title: const Text('Surat'),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.mail_outline_rounded,
+                  size: 48,
+                  color: DuodleTheme.peach,
+                ),
+                const SizedBox(height: DuodleTheme.l),
+                Text('Surat tidak ditemukan', style: DuodleTheme.h2),
+                const SizedBox(height: DuodleTheme.s),
+                Text(
+                  'Surat mungkin sudah dihapus.',
+                  style: DuodleTheme.body.copyWith(
+                    color: DuodleTheme.inkMuted,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: DuodleTheme.xl),
+                DoodleButton(
+                  label: 'Kembali',
+                  variant: DoodleButtonVariant.secondary,
+                  onPressed: () => popOrGo(context, '/letters'),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
 
     final isMine = letter.senderId == user?.id;
+    final (IconData statusIcon, String statusText, Color statusColor) =
+        letter.status == LetterStatus.sent
+        ? (
+            Icons.check_circle_outline,
+            'Tersimpan di ruang kalian',
+            DuodleTheme.inkMuted,
+          )
+        : letter.status == LetterStatus.pending
+        ? (
+            Icons.schedule_outlined,
+            'Menunggu koneksi…',
+            DuodleTheme.warning,
+          )
+        : (
+            Icons.error_outline,
+            'Gagal terkirim',
+            DuodleTheme.error,
+          );
+
     return Scaffold(
       backgroundColor: DuodleTheme.background,
       appBar: AppBar(
-        title: Text(
-          isMine ? 'Suratmu' : 'Surat dari ${letter.senderName}',
-        ),
+        backgroundColor: DuodleTheme.background,
+        title: Text(isMine ? 'Suratmu' : 'Surat dari ${letter.senderName}'),
         actions: [
+          // Author delete via overflow menu, not a bare trash icon (DS-06b).
           if (isMine)
-            IconButton(
-              tooltip: 'Hapus surat',
-              icon: const Icon(Icons.delete_outline, color: DuodleTheme.error),
-              onPressed: () async {
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (dialogContext) => AlertDialog(
-                    title: const Text('Hapus surat?'),
-                    content: const Text(
-                      'Surat yang dihapus tidak dapat dikembalikan dan '
-                      'akan hilang dari ruang kalian.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(false),
-                        child: const Text('Batal'),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(true),
-                        child: const Text(
-                          'Hapus',
-                          style: TextStyle(color: DuodleTheme.error),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirmed == true && context.mounted) {
-                  await ref.read(lettersProvider.notifier).delete(letter.id);
-                  if (context.mounted) context.go('/letters');
+            PopupMenuButton<String>(
+              tooltip: 'Opsi surat',
+              icon: const Icon(Icons.more_vert, color: DuodleTheme.ink),
+              color: DuodleTheme.surface,
+              onSelected: (value) {
+                if (value == 'delete') {
+                  _confirmDelete(context, ref, letter.id);
                 }
               },
+              itemBuilder: (context) => const [
+                PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_outline,
+                        size: 20,
+                        color: DuodleTheme.error,
+                      ),
+                      SizedBox(width: DuodleTheme.s),
+                      Text('Hapus surat'),
+                    ],
+                  ),
+                ),
+              ],
             ),
         ],
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(DuodleTheme.pageMargin),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                DuodleTheme.pageMargin,
+                DuodleTheme.xs,
+                DuodleTheme.pageMargin,
+                DuodleTheme.m,
+              ),
+              child: Text(
                 DateFormat('EEEE, d MMM · HH.mm', 'id')
                     .format(letter.createdAt),
                 style: DuodleTheme.listSubtitle,
-                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: DuodleTheme.l),
-              Container(
-                padding: const EdgeInsets.all(DuodleTheme.xl),
-                decoration: BoxDecoration(
-                  color: DuodleTheme.surface,
-                  borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
-                  border: Border.all(color: DuodleTheme.line, width: 1.5),
+            ),
+            // Paper sheet with the long-form body.
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  DuodleTheme.pageMargin,
+                  0,
+                  DuodleTheme.pageMargin,
+                  DuodleTheme.l,
                 ),
-                child: ConstrainedBox(
+                child: Container(
+                  width: double.infinity,
                   constraints: BoxConstraints(
                     minHeight: MediaQuery.sizeOf(context).height * 0.48,
+                  ),
+                  padding: const EdgeInsets.all(DuodleTheme.xl),
+                  decoration: BoxDecoration(
+                    color: DuodleTheme.surface,
+                    borderRadius: BorderRadius.circular(
+                      DuodleTheme.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: DuodleTheme.outlineDecorative,
+                      width: 1.5,
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,46 +485,79 @@ class LetterDetailScreen extends ConsumerWidget {
                       const SizedBox(height: 20),
                       SelectableText(
                         letter.body,
-                        style: DuodleTheme.body.copyWith(height: 1.8),
+                        // Long-form body: Gaegu 16/26 with a little air.
+                        style: DuodleTheme.body.copyWith(height: 1.7),
                       ),
-                      const SizedBox(height: 28),
-                      Text(
-                        '— ${letter.senderName}',
-                        style: TextStyle(
-                          fontFamily: DuodleTheme.fontDisplay,
-                          fontSize: 22,
-                          color: DuodleTheme.ink,
+                      if (!isMine) ...[
+                        const SizedBox(height: 28),
+                        Text(
+                          '— ${letter.senderName}',
+                          style: TextStyle(
+                            fontFamily: DuodleTheme.fontDisplay,
+                            fontSize: 22,
+                            color: DuodleTheme.ink,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: DuodleTheme.m),
-              if (isMine)
-                Center(
-                  child: Text(
-                    letter.status == LetterStatus.sent
-                        ? 'Tersimpan di ruang kalian'
-                        : letter.status == LetterStatus.pending
-                        ? 'Menunggu koneksi · tidak akan terkirim dua kali'
-                        : 'Gagal terkirim · coba lagi',
-                    style: DuodleTheme.listSubtitle,
-                  ),
+            ),
+            // Status footnote — own letters only, honest wording per
+            // DS-06b ("Tersimpan di ruang kalian", never "auto-saved to
+            // Kenangan"). Icon + text, never color alone.
+            if (isMine)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DuodleTheme.pageMargin,
+                  0,
+                  DuodleTheme.pageMargin,
+                  DuodleTheme.l,
                 ),
-            ],
-          ),
+                child: Row(
+                  children: [
+                    Icon(statusIcon, size: 16, color: statusColor),
+                    const SizedBox(width: DuodleTheme.xs),
+                    Expanded(
+                      child: Text(
+                        statusText,
+                        style: DuodleTheme.listSubtitle.copyWith(
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Compose with local draft preservation while typing (DS-02 acceptance
-/// carries over: input must survive transient states); send with
-/// pending→sent feedback and idempotent retry (FR-10).
+/// SC-13 (P0) rebuilt to `DS-06a Compose Letter`: AppBar-less page with a
+/// display title, a fixed "Untuk kamu," salutation, one large paper sheet
+/// holding the full-height letter field, the character counter and the
+/// autosave note at the sheet's bottom, and ONE full-width terracotta
+/// "Kirim surat" CTA pinned above the safe-area bottom.
+///
+/// Draft autosave (NAV-05): every edit is debounced (~400 ms) into
+/// [ComposeLetterScreen.draft], a session-scoped in-memory field; the draft
+/// is restored on init and flushed on dispose, so leaving the screen never
+/// loses text and no discard dialog is needed. The draft is cleared only
+/// when the letter is actually sent or queued.
 class ComposeLetterScreen extends ConsumerStatefulWidget {
-  const ComposeLetterScreen({super.key});
+  const ComposeLetterScreen({super.key, this.fallback});
+
+  /// Origin path for external entry (e.g. `/home`); cancel/back uses
+  /// `popOrGo(context, fallback ?? '/letters')`.
+  final String? fallback;
+
+  /// Session-scoped autosaved draft text. Persists until sent or queued,
+  /// surviving navigation without touching the backend.
+  static String draft = '';
 
   @override
   ConsumerState<ComposeLetterScreen> createState() =>
@@ -399,18 +565,39 @@ class ComposeLetterScreen extends ConsumerStatefulWidget {
 }
 
 class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
-  final _controller = TextEditingController();
+  static const int _maxChars = 5000;
+
+  late final TextEditingController _controller = TextEditingController(
+    text: ComposeLetterScreen.draft,
+  );
+  Timer? _debounce;
   bool _sending = false;
   String? _error;
 
   @override
   void dispose() {
+    // Flush any keystroke still inside the debounce window so "Draft
+    // tersimpan otomatis" is always true.
+    _debounce?.cancel();
+    ComposeLetterScreen.draft = _controller.text;
     _controller.dispose();
     super.dispose();
   }
 
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      ComposeLetterScreen.draft = value;
+    });
+    setState(() {
+      if (_error != null && value.trim().isNotEmpty) _error = null;
+    });
+  }
+
   Future<void> _send() async {
-    if (_controller.text.trim().isEmpty) {
+    if (_sending) return;
+    final body = _controller.text.trim();
+    if (body.isEmpty) {
       setState(() => _error = 'Surat tidak boleh kosong.');
       return;
     }
@@ -418,77 +605,217 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
       _sending = true;
       _error = null;
     });
-    final result = await ref
-        .read(lettersProvider.notifier)
-        .send(_controller.text);
+    // FR-10: the notifier dedups retries on the same operation UUID.
+    final result = await ref.read(lettersProvider.notifier).send(body);
     if (!mounted) return;
     setState(() => _sending = false);
     switch (result.status) {
       case LetterStatus.sent:
+        // Registry rule: land on /letters so the status is visible.
+        ComposeLetterScreen.draft = '';
         context.go('/letters');
       case LetterStatus.pending:
+        // Queued locally — the draft is consumed, the status shows in the
+        // list ("Tersimpan di perangkat, menunggu koneksi").
+        ComposeLetterScreen.draft = '';
         context.go('/letters');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(result.message ?? 'Menunggu koneksi.')),
+          SnackBar(
+            content: Text(result.message ?? 'Menunggu koneksi.'),
+          ),
         );
       case LetterStatus.failed:
-        setState(() => _error = result.message ?? 'Gagal mengirim.');
+        // Keep the draft so the author can retry the same content.
+        setState(
+          () => _error = result.message ?? 'Gagal mengirim. Coba lagi.',
+        );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope<Object?>(
-      canPop: _controller.text.isEmpty,
-      // Confirm before discarding a draft (PRD-Design section 5: back
-      // confirms when a draft would be lost).
-      onPopInvokedWithResult: (didPop, result) async {
+      // Drafts autosave, so leaving never loses text — no discard dialog.
+      // Back/cancel still honors the external-entry fallback (NAV-03).
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        final discard = await ConfirmationDialogHelper.confirmDiscard(context);
-        if (discard && context.mounted) context.go('/letters');
+        popOrGo(context, widget.fallback ?? '/letters');
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Tulis surat')),
+        backgroundColor: DuodleTheme.background,
         body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(DuodleTheme.pageMargin),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Untuk kamu,',
-                  style: TextStyle(
-                    fontFamily: DuodleTheme.fontDisplay,
-                    fontSize: 26,
-                    color: DuodleTheme.ink,
+          child: Column(
+            children: [
+              // Title block (no AppBar, per DS-06a): recipient stays fixed.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DuodleTheme.pageMargin,
+                  DuodleTheme.s,
+                  DuodleTheme.pageMargin,
+                  DuodleTheme.xs,
+                ),
+                child: Column(
+                  children: [
+                    Text('Tulis surat', style: DuodleTheme.h1),
+                    const SizedBox(height: 2),
+                    Text('Untuk pasanganmu', style: DuodleTheme.caption),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DuodleTheme.pageMargin,
+                  DuodleTheme.s,
+                  DuodleTheme.pageMargin,
+                  DuodleTheme.s,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Untuk kamu,',
+                    style: TextStyle(
+                      fontFamily: DuodleTheme.fontDisplay,
+                      fontSize: 26,
+                      color: DuodleTheme.ink,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _controller,
-                  maxLines: 10,
-                  minLines: 6,
-                  maxLength: 5000,
-                  style: DuodleTheme.body.copyWith(height: 1.6),
-                  decoration: const InputDecoration(
-                    hintText: 'Tulis sesuatu yang hangat hari ini…',
-                    alignLabelWithHint: true,
+              ),
+              // The paper sheet fills the middle of the screen.
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    DuodleTheme.pageMargin,
+                    0,
+                    DuodleTheme.pageMargin,
+                    DuodleTheme.m,
                   ),
-                  onChanged: (_) => setState(() {}),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: DuodleTheme.surface,
+                      borderRadius: BorderRadius.circular(
+                        DuodleTheme.cardRadius,
+                      ),
+                      border: Border.all(
+                        color: DuodleTheme.outlineDecorative,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _controller,
+                            maxLines: null,
+                            expands: true,
+                            textAlignVertical: TextAlignVertical.top,
+                            autofocus: true,
+                            maxLength: _maxChars,
+                            keyboardType: TextInputType.multiline,
+                            style: DuodleTheme.body.copyWith(height: 26 / 16),
+                            onChanged: _onChanged,
+                            decoration: InputDecoration(
+                              hintText: 'Hari ini aku pengen bilang…',
+                              hintStyle: DuodleTheme.body.copyWith(
+                                color: DuodleTheme.inkMuted,
+                              ),
+                              counterText: '',
+                              filled: false,
+                              isDense: false,
+                              contentPadding: const EdgeInsets.all(
+                                DuodleTheme.l,
+                              ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                            ),
+                          ),
+                        ),
+                        // Counter bottom-left, autosave note bottom-right.
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            DuodleTheme.l,
+                            0,
+                            DuodleTheme.l,
+                            DuodleTheme.m,
+                          ),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '${_controller.text.length} / $_maxChars',
+                                  style: DuodleTheme.caption,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const Spacer(),
+                              Flexible(
+                                child: Text(
+                                  'Draft tersimpan otomatis',
+                                  style: DuodleTheme.caption,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.right,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                if (_error != null) ...[
-                  const SizedBox(height: DuodleTheme.m),
-                  Text(_error!, style: const TextStyle(color: DuodleTheme.error)),
-                ],
-                const SizedBox(height: DuodleTheme.l),
-                FilledButton.icon(
+              ),
+              // Inline error: icon + text, never color alone.
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    DuodleTheme.pageMargin,
+                    0,
+                    DuodleTheme.pageMargin,
+                    DuodleTheme.s,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        size: 16,
+                        color: DuodleTheme.error,
+                      ),
+                      const SizedBox(width: DuodleTheme.xs),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: DuodleTheme.caption.copyWith(
+                            color: DuodleTheme.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              // ONE full-width terracotta CTA, ≥48 dp, above the safe area.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DuodleTheme.pageMargin,
+                  DuodleTheme.xs,
+                  DuodleTheme.pageMargin,
+                  DuodleTheme.m,
+                ),
+                child: FilledButton(
                   onPressed: _sending ? null : _send,
                   style: FilledButton.styleFrom(
                     backgroundColor: DuodleTheme.primary,
                     foregroundColor: DuodleTheme.onPrimary,
-                    minimumSize: const Size(double.infinity, 48),
+                    minimumSize: const Size.fromHeight(52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                    textStyle: DuodleTheme.button,
                   ),
-                  icon: _sending
+                  child: _sending
                       ? const SizedBox(
                           width: 18,
                           height: 18,
@@ -497,43 +824,13 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
                             color: DuodleTheme.onPrimary,
                           ),
                         )
-                      : const Icon(Icons.send_outlined, size: 18),
-                  label: const Text('Kirim surat'),
+                      : const Text('Kirim surat'),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
-  }
-}
-
-/// Small helper to avoid importing the shared dialog with a name clash.
-abstract final class ConfirmationDialogHelper {
-  static Future<bool> confirmDiscard(BuildContext context) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Buang draf?'),
-        content: const Text(
-          'Suratmu belum terkirim. Jika keluar sekarang, tulisan ini hilang.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Lanjut menulis'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
-              'Buang',
-              style: TextStyle(color: DuodleTheme.error),
-            ),
-          ),
-        ],
-      ),
-    );
-    return result ?? false;
   }
 }

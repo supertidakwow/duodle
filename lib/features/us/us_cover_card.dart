@@ -19,6 +19,8 @@ class UsCoverCard extends ConsumerStatefulWidget {
     required this.partnerHandle,
     required this.dateText,
     required this.onEditDate,
+    this.onSelfTap,
+    this.onPartnerTap,
   });
 
   final String name;
@@ -27,6 +29,10 @@ class UsCoverCard extends ConsumerStatefulWidget {
   final String partnerHandle;
   final String dateText;
   final VoidCallback onEditDate;
+
+  /// DS-07: own avatar → SC-35, partner avatar → SC-36. Null = not tappable.
+  final VoidCallback? onSelfTap;
+  final VoidCallback? onPartnerTap;
 
   @override
   ConsumerState<UsCoverCard> createState() => _UsCoverCardState();
@@ -165,25 +171,33 @@ class _UsCoverCardState extends ConsumerState<UsCoverCard> {
                     children: [
                       SizedBox(
                         width: 110,
-                        child: _AvatarColumn(
-                          name: widget.name,
-                          handle: widget.handle,
-                          iconColor: DuodleTheme.primary,
-                          onPhoto: onPhoto,
-                          textColor: textColor,
-                          subColor: subColor,
+                        child: _TappableAvatar(
+                          onTap: widget.onSelfTap,
+                          semanticLabel: 'Buka profilmu',
+                          child: _AvatarColumn(
+                            name: widget.name,
+                            handle: widget.handle,
+                            iconColor: DuodleTheme.primary,
+                            onPhoto: onPhoto,
+                            textColor: textColor,
+                            subColor: subColor,
+                          ),
                         ),
                       ),
                       const SizedBox(width: DuodleTheme.m),
                       SizedBox(
                         width: 110,
-                        child: _AvatarColumn(
-                          name: widget.partnerName,
-                          handle: widget.partnerHandle,
-                          iconColor: DuodleTheme.olive,
-                          onPhoto: onPhoto,
-                          textColor: textColor,
-                          subColor: subColor,
+                        child: _TappableAvatar(
+                          onTap: widget.onPartnerTap,
+                          semanticLabel: 'Lihat detail pasangan',
+                          child: _AvatarColumn(
+                            name: widget.partnerName,
+                            handle: widget.partnerHandle,
+                            iconColor: DuodleTheme.olive,
+                            onPhoto: onPhoto,
+                            textColor: textColor,
+                            subColor: subColor,
+                          ),
                         ),
                       ),
                     ],
@@ -273,6 +287,34 @@ class _UsCoverCardState extends ConsumerState<UsCoverCard> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TappableAvatar extends StatelessWidget {
+  const _TappableAvatar({
+    required this.child,
+    required this.semanticLabel,
+    this.onTap,
+  });
+
+  final Widget child;
+  final String semanticLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTap == null) return child;
+    // The 72 dp disc plus the name/handle column already exceeds the 48 dp
+    // minimum; the InkWell keeps the whole block hit-testable.
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
+        child: child,
       ),
     );
   }
