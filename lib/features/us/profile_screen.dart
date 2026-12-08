@@ -260,7 +260,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
               const SizedBox(height: DuodleTheme.s),
               Text(
-                'Duodle · dibuat untuk dua orang',
+                'Duodle 1.0 · dibuat untuk dua orang',
                 textAlign: TextAlign.center,
                 style: DuodleTheme.caption,
               ),
@@ -273,7 +273,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   minimumSize:
                       const Size(double.infinity, DuodleTheme.minTouchTarget),
                 ),
-                child: const Text('Keluar'),
+                child: const Text('Keluar dari akun'),
               ),
             ],
           ),
