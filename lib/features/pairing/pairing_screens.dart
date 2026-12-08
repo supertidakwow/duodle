@@ -47,32 +47,39 @@ class PairingScreen extends ConsumerWidget {
               Text('Ajak pasanganmu', style: DuodleTheme.h1),
               const SizedBox(height: DuodleTheme.s),
               Text(
-                'Satu orang membuat kode 6 karakter, satu orang '
-                'memasukkannya. Kodenya berlaku 15 menit dan hanya bisa '
-                'dipakai sekali.',
+                'Satu orang membuat kode, satu orang memasukkannya. '
+                'Kodenya berlaku 15 menit.',
                 style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
               ),
-              const SizedBox(height: DuodleTheme.xxl),
-              Row(
-                children: [
-                  Expanded(
-                    child: DoodleButton(
-                      label: 'Buat kode',
-                      variant: DoodleButtonVariant.secondary,
-                      icon: Icons.key_outlined,
-                      onPressed: () => context.push('/pairing/invite'),
+              const SizedBox(height: DuodleTheme.xl),
+              // DS-03 segmented selector: two equal tabs in a vanilla track.
+              // They navigate to the create/join routes (router owns the
+              // split); the pill look matches the artboard's tab bar.
+              Container(
+                padding: const EdgeInsets.all(DuodleTheme.xs),
+                decoration: BoxDecoration(
+                  color: DuodleTheme.vanilla,
+                  borderRadius: BorderRadius.circular(DuodleTheme.inputRadius),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _SegmentTab(
+                        label: 'Buat kode',
+                        selected: true,
+                        onTap: () => context.push('/pairing/invite'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: DuodleTheme.m),
-                  Expanded(
-                    child: DoodleButton(
-                      label: 'Masukkan kode',
-                      variant: DoodleButtonVariant.secondary,
-                      icon: Icons.edit_outlined,
-                      onPressed: () => context.push('/pairing/join'),
+                    const SizedBox(width: DuodleTheme.xs),
+                    Expanded(
+                      child: _SegmentTab(
+                        label: 'Masukkan kode',
+                        selected: false,
+                        onTap: () => context.push('/pairing/join'),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: DuodleTheme.xxxl),
               Text('Belum selesai dengan akunmu?', style: DuodleTheme.caption),
@@ -921,6 +928,58 @@ class _Notice extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// DS-03 tab segment: vanilla track pill, selected = surface fill + primary
+/// border/text (mirrors the artboard's "Tabs" bar). ≥ 48 dp tap target.
+class _SegmentTab extends StatelessWidget {
+  const _SegmentTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(DuodleTheme.inputRadius - 2),
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: DuodleTheme.minTouchTarget,
+          ),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? DuodleTheme.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(DuodleTheme.inputRadius - 2),
+            border: Border.all(
+              color: selected ? DuodleTheme.primary : Colors.transparent,
+              width: 1,
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: DuodleTheme.m),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: DuodleTheme.fontBody,
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              color: selected ? DuodleTheme.primary : DuodleTheme.inkMuted,
+            ),
+          ),
+        ),
       ),
     );
   }
