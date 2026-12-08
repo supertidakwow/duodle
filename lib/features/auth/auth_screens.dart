@@ -9,6 +9,167 @@ import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/doodle_button.dart';
 
+/// Google mark per DS-02 "OAuth Google": simple 4-color G drawn with paths
+/// (decorative — the label carries the meaning).
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 18,
+        height: 18,
+        child: CustomPaint(painter: _GoogleMarkPainter()),
+      ),
+    );
+  }
+}
+
+class _GoogleMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 18;
+    Color c(String hex) => Color(int.parse('FF$hex', radix: 16));
+    void blob(String hex, List<Offset> pts) {
+      final path = Path()..addPolygon(pts, true);
+      canvas.drawPath(path, Paint()..color = c(hex));
+    }
+
+    // Blue arm
+    blob('4285F4', [
+      Offset(17 * s, 9.2 * s),
+      Offset(17 * s, 5.6 * s),
+      Offset(14.4 * s, 8.2 * s),
+      Offset(17 * s, 9.2 * s),
+    ]);
+    // Green arm
+    blob('34A853', [
+      Offset(14.4 * s, 8.2 * s),
+      Offset(14.4 * s, 8.4 * s),
+      Offset(17 * s, 5.6 * s),
+      Offset(14.5 * s, 3.5 * s),
+      Offset(9 * s, 9 * s),
+    ]);
+    // Yellow arm
+    blob('FBBC05', [
+      Offset(3.5 * s, 12.5 * s),
+      Offset(5.6 * s, 14.5 * s),
+      Offset(9 * s, 9 * s),
+      Offset(14.5 * s, 3.5 * s),
+      Offset(12.5 * s, 2.6 * s),
+    ]);
+    // Red arm
+    blob('EA4335', [
+      Offset(9 * s, 9 * s),
+      Offset(5.6 * s, 14.5 * s),
+      Offset(12.5 * s, 15.4 * s),
+      Offset(14.4 * s, 8.4 * s),
+    ]);
+    // Blue cap
+    canvas.drawCircle(
+      Offset(9 * s, 9 * s),
+      4.4 * s,
+      Paint()..color = c('4285F4'),
+    );
+    // White inner notch to suggest the G opening
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(9 * s, 9 * s), radius: 6.8 * s),
+      -0.55,
+      1.15,
+      false,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2 * s
+        ..strokeCap = StrokeCap.butt,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// DS-02 OAuth section: "atau" divider, "Lanjut dengan" caption and the
+/// outlined Google pill. Google is not wired in v0.3, so tapping answers
+/// honestly instead of failing silently (PRD-Design §6.1 audit: no Apple).
+class _OAuthSection extends StatelessWidget {
+  const _OAuthSection({required this.busy});
+
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Divider(color: DuodleTheme.outlineDecorative),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: DuodleTheme.l,
+              ),
+              child: Text(
+                'atau',
+                style: DuodleTheme.caption.copyWith(
+                  color: DuodleTheme.inkMuted,
+                ),
+              ),
+            ),
+            const Expanded(
+              child: Divider(color: DuodleTheme.outlineDecorative),
+            ),
+          ],
+        ),
+        const SizedBox(height: DuodleTheme.l),
+        Text(
+          'Lanjut dengan',
+          style: DuodleTheme.listSubtitle,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: DuodleTheme.s),
+        OutlinedButton(
+          onPressed: busy
+              ? null
+              : () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Masuk dengan Google belum tersedia di build ini.',
+                      ),
+                    ),
+                  );
+                },
+          style: OutlinedButton.styleFrom(
+            foregroundColor: DuodleTheme.primary,
+            side: const BorderSide(color: DuodleTheme.primary),
+            minimumSize: const Size(0, 44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: DuodleTheme.fontBody,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _GoogleMark(),
+              SizedBox(width: DuodleTheme.s),
+              Text('Google'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// DS-02 Login / SC-02 (P0, guard G).
 ///
 /// Email + password with a visibility toggle, inline validation and a
@@ -145,6 +306,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   loading: _busy,
                   onPressed: _busy ? null : _submit,
                 ),
+                const SizedBox(height: DuodleTheme.xl),
+                _OAuthSection(busy: _busy),
                 const SizedBox(height: DuodleTheme.xl),
                 DoodleButton(
                   label: 'Buat akun baru',
@@ -323,6 +486,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   loading: _busy,
                   onPressed: _busy ? null : _submit,
                 ),
+                const SizedBox(height: DuodleTheme.xl),
+                _OAuthSection(busy: _busy),
                 const SizedBox(height: DuodleTheme.xl),
                 DoodleButton(
                   label: 'Sudah punya akun? Masuk',

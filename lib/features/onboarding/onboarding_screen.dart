@@ -30,6 +30,15 @@ class OnboardingScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Spacer(flex: 2),
+                    // DS-01 illustration: notebook + envelope, flat shapes.
+                    ExcludeSemantics(
+                      child: SizedBox(
+                        width: 220,
+                        height: 160,
+                        child: CustomPaint(painter: _DoodleHeroPainter()),
+                      ),
+                    ),
+                    const SizedBox(height: DuodleTheme.xxl),
                     // Handwritten hero line (Display token, Gochi Hand).
                     Text(
                       'Satu ruang kecil,\ndua orang di dalamnya.',
@@ -82,4 +91,69 @@ class OnboardingScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// DS-01 "Illustration": open notebook with ruled lines and an envelope in
+/// front, drawn with flat token-colored shapes (no external asset).
+class _DoodleHeroPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final inkLine = Paint()
+      ..color = DuodleTheme.outlineDecorative
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+
+    // Notebook (left): surface cover with primary spine and ruled lines.
+    final book = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(16, 18, 130, 120),
+      const Radius.circular(12),
+    );
+    canvas.drawRRect(book, Paint()..color = DuodleTheme.surface);
+    canvas.drawRRect(book, Paint()..color = DuodleTheme.primary ..style = PaintingStyle.stroke ..strokeWidth = 1.5);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(16, 18, 10, 120),
+        const Radius.circular(12),
+      ),
+      Paint()..color = DuodleTheme.primary,
+    );
+    const lineX = 40.0;
+    for (final (dy, w) in const [(0, 84), (1, 100), (2, 66), (3, 90)]) {
+      final y = 46.0 + dy * 20;
+      canvas.drawLine(
+        Offset(lineX, y),
+        Offset(lineX + w, y),
+        inkLine,
+      );
+    }
+
+    // Envelope (right): peach card with primary border and a folded flap.
+    final envelope = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(96, 62, 110, 72),
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(envelope, Paint()..color = DuodleTheme.peach);
+    canvas.drawRRect(
+      envelope,
+      Paint()
+        ..color = DuodleTheme.primary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    final flap = Path()
+      ..moveTo(96, 62)
+      ..lineTo(151, 102)
+      ..lineTo(206, 62);
+    canvas.drawPath(
+      flap,
+      Paint()
+        ..color = DuodleTheme.primary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
