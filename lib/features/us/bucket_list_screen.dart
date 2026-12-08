@@ -219,12 +219,17 @@ class _BucketRow extends ConsumerWidget {
         : 'Diusulkan ${nameOf(item.authorId)}';
 
     return Material(
-      color: item.done ? DuodleTheme.blush : DuodleTheme.surface,
+      // DS-12: completed items read as vanilla paper with muted text —
+      // present, not struck out; the meta line carries "selesai <date>".
+      color: item.done ? DuodleTheme.vanilla : DuodleTheme.surface,
       borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
-          border: Border.all(color: DuodleTheme.line, width: 1),
+          border: Border.all(
+            color: item.done ? DuodleTheme.outlineDecorative : DuodleTheme.line,
+            width: 1,
+          ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -264,13 +269,20 @@ class _BucketRow extends ConsumerWidget {
                         item.title,
                         style: DuodleTheme.listTitle.copyWith(
                           fontSize: 15,
-                          decoration: item.done
-                              ? TextDecoration.lineThrough
-                              : null,
+                          color: item.done
+                              ? DuodleTheme.inkMuted
+                              : DuodleTheme.ink,
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(subtitle, style: DuodleTheme.listSubtitle),
+                      Text(
+                        subtitle,
+                        style: DuodleTheme.listSubtitle.copyWith(
+                          color: item.done
+                              ? DuodleTheme.inkMuted
+                              : DuodleTheme.muted,
+                        ),
+                      ),
                     ],
                   ),
                 ),
