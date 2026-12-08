@@ -133,7 +133,9 @@ void main() {
       await tap(find.text('Bucket List'));
       expect(find.text('Bucket List'), findsWidgets);
       await tap(find.bySemanticsLabel('Tambah impian'));
-      expect(find.text('Tambah impian'), findsOneWidget);
+      // The editor sheet opens with its own "Tambah impian" title, so the
+      // affordance label and the title now both exist.
+      expect(find.text('Tambah impian'), findsAtLeastNWidgets(1));
       await tester.enterText(find.byType(TextField), 'Jalan pagi');
       await tester.pump();
       await tap(find.text('Simpan'));
@@ -141,6 +143,9 @@ void main() {
       expect(find.text('Jalan pagi'), findsOneWidget);
 
       // ── Persistence across tabs: everything survives round trips ────────
+      // The bucket list is outside the shell (no navbar): back to Kita first.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tap(find.text('Kenangan'));
       expect(find.text('Kenangan'), findsWidgets);
       await tap(find.text('Beranda'));

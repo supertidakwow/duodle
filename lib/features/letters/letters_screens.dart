@@ -647,19 +647,42 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              // Title block (no AppBar, per DS-06a): recipient stays fixed.
+              // Header row per DS-06a: arrow-left back + inline title block.
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  DuodleTheme.pageMargin,
+                  DuodleTheme.s,
                   DuodleTheme.s,
                   DuodleTheme.pageMargin,
                   DuodleTheme.xs,
                 ),
-                child: Column(
+                child: Row(
                   children: [
-                    Text('Tulis surat', style: DuodleTheme.h1),
-                    const SizedBox(height: 2),
-                    Text('Untuk pasanganmu', style: DuodleTheme.caption),
+                    IconButton(
+                      tooltip: 'Kembali',
+                      onPressed: () =>
+                          popOrGo(context, widget.fallback ?? '/letters'),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        size: 22,
+                        color: DuodleTheme.ink,
+                      ),
+                    ),
+                    const SizedBox(width: DuodleTheme.s),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Tulis surat',
+                            style: DuodleTheme.h1.copyWith(fontSize: 22),
+                          ),
+                          Text(
+                            'Untuk pasanganmu',
+                            style: DuodleTheme.listSubtitle,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

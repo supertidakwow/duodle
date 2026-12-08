@@ -102,15 +102,16 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final messenger = ScaffoldMessenger.of(context);
     // Commit path: pop directly, the dirty guard does not apply.
     Navigator.pop(context);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          offline
-              ? 'Tersimpan di perangkat, menunggu koneksi.'
-              : 'Mood tersimpan.',
+    // Success needs no snackbar: the home mood card visibly updates and the
+    // section header shows "Diperbarui HH.mm". A floating snackbar here would
+    // only cover the bottom of the screen. Offline keeps its honest notice.
+    if (offline) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Tersimpan di perangkat, menunggu koneksi.'),
         ),
-      ),
-    );
+      );
+    }
   }
 
   Future<void> _delete() async {
@@ -120,6 +121,8 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
+    // Deletion is invisible elsewhere on screen (the card resets to "Belum
+    // dipilih"), so this one snackbar is the only feedback.
     messenger.showSnackBar(
       const SnackBar(content: Text('Mood hari ini dihapus.')),
     );
