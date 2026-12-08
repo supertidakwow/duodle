@@ -219,7 +219,7 @@ class _UsCoverCardState extends ConsumerState<UsCoverCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Bersama dari',
+                              'Mulai bersama',
                               style: DuodleTheme.listTitle.copyWith(
                                 color: subColor,
                               ),
