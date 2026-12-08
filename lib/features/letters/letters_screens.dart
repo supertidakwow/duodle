@@ -251,7 +251,12 @@ class LetterTile extends StatelessWidget {
                     Text(
                       DateFormat('EEE, d MMM · HH.mm', 'id')
                           .format(letter.createdAt),
-                      style: DuodleTheme.listSubtitle.copyWith(fontSize: 11),
+                      style: DuodleTheme.listSubtitle.copyWith(
+                        fontSize: 11,
+                        // Pen DS-06: unread tile meta reads in primary.
+                        color: unread ? DuodleTheme.primary : null,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     // Pending/failed status: icon + text, never color alone.
                     if (pending || failed) ...[
@@ -395,55 +400,80 @@ class LetterDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: DuodleTheme.background,
-      appBar: AppBar(
-        backgroundColor: DuodleTheme.background,
-        title: Text(isMine ? 'Suratmu' : 'Surat dari ${letter.senderName}'),
-        actions: [
-          // Author delete via overflow menu, not a bare trash icon (DS-06b).
-          if (isMine)
-            PopupMenuButton<String>(
-              tooltip: 'Opsi surat',
-              icon: const Icon(Icons.more_vert, color: DuodleTheme.ink),
-              color: DuodleTheme.surface,
-              onSelected: (value) {
-                if (value == 'delete') {
-                  _confirmDelete(context, ref, letter.id);
-                }
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem<String>(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete_outline,
-                        size: 20,
-                        color: DuodleTheme.error,
-                      ),
-                      SizedBox(width: DuodleTheme.s),
-                      Text('Hapus surat'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
+      // DS-06b header row: back arrow + inline title block ("Surat dari Raka"
+      // 22 Gochi + date meta), no AppBar chrome.
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
+                DuodleTheme.s,
+                DuodleTheme.s,
                 DuodleTheme.pageMargin,
-                DuodleTheme.xs,
-                DuodleTheme.pageMargin,
-                DuodleTheme.m,
+                DuodleTheme.s,
               ),
-              child: Text(
-                DateFormat('EEEE, d MMM · HH.mm', 'id')
-                    .format(letter.createdAt),
-                style: DuodleTheme.listSubtitle,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: () => popOrGo(context, '/letters'),
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      size: 22,
+                      color: DuodleTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(width: DuodleTheme.xs),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isMine ? 'Suratmu' : 'Surat dari ${letter.senderName}',
+                          style: DuodleTheme.h1.copyWith(fontSize: 22),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          DateFormat('EEEE, d MMM · HH.mm', 'id')
+                              .format(letter.createdAt),
+                          style: DuodleTheme.listSubtitle.copyWith(
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Author delete via overflow menu, not a bare trash icon.
+                  if (isMine)
+                    PopupMenuButton<String>(
+                      tooltip: 'Opsi surat',
+                      icon: const Icon(Icons.more_vert, color: DuodleTheme.ink),
+                      color: DuodleTheme.surface,
+                      onSelected: (value) {
+                        if (value == 'delete') {
+                          _confirmDelete(context, ref, letter.id);
+                        }
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem<String>(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_outline,
+                                size: 20,
+                                color: DuodleTheme.error,
+                              ),
+                              SizedBox(width: DuodleTheme.s),
+                              Text('Hapus surat'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
               ),
             ),
             // Paper sheet with the long-form body.
