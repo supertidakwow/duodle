@@ -205,7 +205,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                         'Suasana hari ini',
                         style: TextStyle(
                           fontFamily: DuodleTheme.fontDisplay,
-                          fontSize: 26,
+                          fontSize: 24,
                           color: DuodleTheme.ink,
                         ),
                       ),
@@ -293,7 +293,8 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                       TextButton(
                         onPressed: _busy ? null : _delete,
                         style: TextButton.styleFrom(
-                          foregroundColor: DuodleTheme.primary,
+                          // Pen DS-05: destructive action reads in error.
+                          foregroundColor: DuodleTheme.error,
                         ),
                         child: const Text('Hapus mood'),
                       ),
