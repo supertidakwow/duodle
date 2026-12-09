@@ -20,42 +20,73 @@ const _pollInterval = Duration(seconds: 3);
 /// verified code lives here for the duration of the accept flow.
 final enteredCodeProvider = StateProvider<String?>((ref) => null);
 
-/// DS-03 Pairing hub / SC-06 (P0, guard U).
+/// DS-03 Pairing / SC-06..SC-08 (P0, guard U) — ONE screen with two tabs.
 ///
-/// Two equal-weight actions plus an account exit (registry: "keluar akun
-/// melalui SC-35"). Outside the shell, so there is no bottom navbar and no
-/// pairing-code strip on any of these screens (NAV-10).
-class PairingScreen extends ConsumerWidget {
-  const PairingScreen({super.key});
+/// "Buat kode" and "Masukkan kode" are tabs in a vanilla track, not separate
+/// screens; the content swaps under the tab bar (pen DS-03). Outside the
+/// shell: no navbar and no pairing-code strip (NAV-10). `/pairing/invite`
+/// and `/pairing/join` remain valid as aliases that preselect a tab (the
+/// bootstrap guard uses them, NAV-01).
+class PairingScreen extends StatefulWidget {
+  const PairingScreen({super.key, this.initialTab = 0});
+
+  /// 0 = Buat kode, 1 = Masukkan kode.
+  final int initialTab;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  State<PairingScreen> createState() => _PairingScreenState();
+}
+
+class _PairingScreenState extends State<PairingScreen> {
+  late int _tab = widget.initialTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final inviteTab = _tab == 0;
     return Scaffold(
       backgroundColor: DuodleTheme.background,
-      appBar: AppBar(
-        // Auto-leading only appears when this surface was pushed over
-        // another (e.g. after SC-19); as the unpaired landing root it has
-        // no back affordance, matching SC-06.
-        backgroundColor: DuodleTheme.background,
-      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(DuodleTheme.pageMargin),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Ajak pasanganmu', style: DuodleTheme.h1),
-              const SizedBox(height: DuodleTheme.s),
-              Text(
-                'Satu orang membuat kode, satu orang memasukkannya. '
-                'Kodenya berlaku 15 menit.',
-                style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Head: back + per-tab title (pen DS-03 head, 24 Gochi).
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                DuodleTheme.s,
+                DuodleTheme.s,
+                DuodleTheme.pageMargin,
+                0,
               ),
-              const SizedBox(height: DuodleTheme.xl),
-              // DS-03 segmented selector: two equal tabs in a vanilla track.
-              // They navigate to the create/join routes (router owns the
-              // split); the pill look matches the artboard's tab bar.
-              Container(
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: () => popOrGo(context, '/'),
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      size: 22,
+                      color: DuodleTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(width: DuodleTheme.xs),
+                  Expanded(
+                    child: Text(
+                      inviteTab ? 'Ajak pasanganmu' : 'Masukkan kode',
+                      style: DuodleTheme.h1.copyWith(fontSize: 24),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // The tab track: one screen, two tabs (pen DS-03 "Tabs").
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                DuodleTheme.pageMargin,
+                DuodleTheme.s,
+                DuodleTheme.pageMargin,
+                0,
+              ),
+              child: Container(
                 padding: const EdgeInsets.all(DuodleTheme.xs),
                 decoration: BoxDecoration(
                   color: DuodleTheme.vanilla,
@@ -66,50 +97,43 @@ class PairingScreen extends ConsumerWidget {
                     Expanded(
                       child: _SegmentTab(
                         label: 'Buat kode',
-                        selected: true,
-                        onTap: () => context.push('/pairing/invite'),
+                        selected: inviteTab,
+                        onTap: () => setState(() => _tab = 0),
                       ),
                     ),
                     const SizedBox(width: DuodleTheme.xs),
                     Expanded(
                       child: _SegmentTab(
                         label: 'Masukkan kode',
-                        selected: false,
-                        onTap: () => context.push('/pairing/join'),
+                        selected: !inviteTab,
+                        onTap: () => setState(() => _tab = 1),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: DuodleTheme.xxxl),
-              Text('Belum selesai dengan akunmu?', style: DuodleTheme.caption),
-              const SizedBox(height: DuodleTheme.s),
-              DoodleButton(
-                label: 'Kelola akun',
-                variant: DoodleButtonVariant.text,
-                expanded: true,
-                onPressed: () => context.push('/profile'),
+            ),
+            // Both panes stay alive so the invite TTL keeps ticking while the
+            // user peeks at the other tab (SC-07 polling continues).
+            Expanded(
+              child: IndexedStack(
+                index: _tab,
+                children: const [CreateInviteScreen(), EnterCodeScreen()],
               ),
-              const SizedBox(height: DuodleTheme.xl),
-              Text(
-                'Kode hanya bisa dipakai sekali.',
-                textAlign: TextAlign.center,
-                style: DuodleTheme.caption,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// SC-07 Buat kode / menunggu (P0, guard U/P).
+/// SC-07 pane "Buat kode" of [PairingScreen].
 ///
 /// Resumes `sessionProvider.pendingInvite` when the bootstrap guard sent us
 /// here, otherwise creates one invite on init. The code is spaced `XX XX XX`
 /// in the system monospace face (§4.2), the TTL ticks every second, and the
-/// screen polls the couple while the invite is open. Expiry offers
+/// pane polls the couple while the invite is open. Expiry offers
 /// regeneration (registry: "expiry → regenerasi"); success hands the
 /// destination back to the guard (NAV-01).
 class CreateInviteScreen extends ConsumerStatefulWidget {
@@ -252,27 +276,19 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
     final expired = invite != null && _remaining <= Duration.zero;
     final busy = _creating || _cancelling;
 
-    return Scaffold(
-      backgroundColor: DuodleTheme.background,
-      appBar: AppBar(
-        backgroundColor: DuodleTheme.background,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, size: 24),
-          tooltip: 'Kembali',
-          // Plain back to the hub; revoking the invite is an explicit
-          // action, not an implied side effect of leaving the screen.
-          onPressed: () => popOrGo(context, '/pairing'),
-        ),
+    // Pane of PairingScreen: the host owns head + tabs; only content lives
+    // here.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        DuodleTheme.pageMargin,
+        DuodleTheme.m,
+        DuodleTheme.pageMargin,
+        DuodleTheme.l,
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(DuodleTheme.pageMargin),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Bagikan kodemu', style: DuodleTheme.h1),
-              const SizedBox(height: DuodleTheme.s),
-              Text(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
                 'Minta pasangan memasukkan kode ini di perangkatnya. Kode '
                 'hanya berlaku 15 menit dan sekali pakai.',
                 style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
@@ -307,9 +323,7 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
                 textAlign: TextAlign.center,
                 style: DuodleTheme.caption,
               ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }

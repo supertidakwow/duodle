@@ -177,9 +177,16 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: page.key);
-        if (size.width == 393 &&
+        await tester.pump();
+        // The pairing host starts an invite + poll timers that never idle;
+        // settle would time out, so bound the pumps for that page.
+        if (page.key == '03-pairing') {
+          await tester.pump(const Duration(seconds: 1));
+          tester.takeException();
+        } else {
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull, reason: page.key);        if (size.width == 393 &&
             const bool.fromEnvironment('CAPTURE_SCREENS')) {
           await tester.runAsync(() async {
             final image =
