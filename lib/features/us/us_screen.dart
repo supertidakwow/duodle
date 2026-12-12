@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
+import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/settings_card_tile.dart';
 import 'bucket_provider.dart';
 import 'us_cover_card.dart';
@@ -32,19 +33,14 @@ class UsScreen extends ConsumerWidget {
     if (user == null || couple == null || !session.isPaired) {
       // The guard sends unpaired sessions to /pairing; this is the defensive
       // render for a stale tab (no dead CTAs, no private content).
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: DuodleTheme.background,
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(DuodleTheme.xl),
-              child: Text(
-                'Ruang kalian belum aktif.',
-                style: DuodleTheme.body,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
+        body: EmptyState(
+          icon: Icons.people_outline,
+          title: 'Ruang kalian belum aktif',
+          message: 'Ajak pasanganmu masuk ke ruang bersama untuk mulai.',
+          ctaLabel: 'Ajak pasangan',
+          onCta: () => context.go('/pairing'),
         ),
       );
     }

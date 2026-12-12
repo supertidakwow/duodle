@@ -12,6 +12,7 @@ import '../../shared/nav.dart';
 import '../../shared/widgets/confirmation_dialog.dart';
 import '../../shared/widgets/doodle_button.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/partner_required.dart';
 import 'letters_provider.dart';
 
 /// SC-12 / DS-06 + S · Letters Empty (P0): letter list with direction labels
@@ -664,6 +665,11 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Composing needs the partner: gate before any draft state is touched.
+    final session = ref.watch(sessionProvider);
+    if (session.user == null || session.couple == null || !session.isPaired) {
+      return const PartnerRequiredScreen();
+    }
     return PopScope<Object?>(
       // Drafts autosave, so leaving never loses text — no discard dialog.
       // Back/cancel still honors the external-entry fallback (NAV-03).

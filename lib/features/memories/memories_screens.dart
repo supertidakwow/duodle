@@ -41,6 +41,7 @@ import '../../shared/format.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/confirmation_dialog.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/partner_required.dart';
 import '../../shared/widgets/paper_card.dart';
 import '../../shared/widgets/paper_toggle.dart';
 import '../calendar/events_provider.dart';
@@ -809,6 +810,10 @@ class _MemorySourceSheetRouteState
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    if (session.user == null || session.couple == null || !session.isPaired) {
+      return const PartnerRequiredScreen();
+    }
     return Scaffold(
       backgroundColor: DuodleTheme.background,
       body: Stack(
@@ -1239,6 +1244,11 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Both people own a memory: gate the editor while unpaired.
+    final session = ref.watch(sessionProvider);
+    if (session.user == null || session.couple == null || !session.isPaired) {
+      return const PartnerRequiredScreen();
+    }
     final editing = _editingId != null;
     return PopScope(
       canPop: !_dirty || _allowPop,

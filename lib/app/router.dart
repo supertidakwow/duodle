@@ -124,9 +124,11 @@ GoRouter buildRouter(Ref ref) {
       if (session.phase != SessionPhase.authenticated) {
         return isPublic ? null : '/onboarding';
       }
-      // Authenticated but unpaired: only pairing + account/auth exits.
+      // Authenticated but unpaired: the room is browsable ("lihat-lihat
+      // dulu"); screens that need both people gate themselves with
+      // PartnerRequiredScreen. Pairing + account exits stay reachable.
       if (!session.isPaired) {
-        return isPublic || path == '/profile' ? null : '/pairing';
+        return null;
       }
       // Paired: guest/pairing screens are not part of the room IA.
       if (path == '/onboarding' ||

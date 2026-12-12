@@ -27,13 +27,17 @@ class HomeScreen extends ConsumerWidget {
     final user = session.user;
     final couple = session.couple;
 
-    // Defensive branch: the router guard normally never lets Home render
-    // without an active couple (NAV-01).
+    // Browsing before pairing: the room shell is open, but partner-owned
+    // content needs the active couple (NAV-01).
     if (user == null || couple == null || !session.isPaired) {
-      return const Scaffold(
+      return Scaffold(
+        backgroundColor: DuodleTheme.background,
         body: EmptyState(
+          icon: Icons.people_outline,
           title: 'Ruang belum aktif',
           message: 'Selesaikan pairing untuk membuka ruang kalian.',
+          ctaLabel: 'Ajak pasangan',
+          onCta: () => context.go('/pairing'),
         ),
       );
     }

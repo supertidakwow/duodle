@@ -49,26 +49,17 @@ class _PairingScreenState extends State<PairingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Head: back + per-tab title (pen DS-03 head, 24 Gochi).
+            // Head per DS-03, minus the back arrow: leaving this root
+            // surface had nothing to pop to and only produced a dead tap.
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                DuodleTheme.s,
+                DuodleTheme.pageMargin,
                 DuodleTheme.s,
                 DuodleTheme.pageMargin,
                 0,
               ),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Kembali',
-                    onPressed: () => popOrGo(context, '/'),
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      size: 22,
-                      color: DuodleTheme.ink,
-                    ),
-                  ),
-                  const SizedBox(width: DuodleTheme.xs),
                   Expanded(
                     child: Text(
                       inviteTab ? 'Ajak pasanganmu' : 'Masukkan kode',
@@ -119,6 +110,15 @@ class _PairingScreenState extends State<PairingScreen> {
               child: IndexedStack(
                 index: _tab,
                 children: const [CreateInviteScreen(), EnterCodeScreen()],
+              ),
+            ),
+            // Browse first, pair later: partner-only screens gate themselves,
+            // so looking around before the partner installs the app is safe.
+            Padding(
+              padding: const EdgeInsets.only(bottom: DuodleTheme.s),
+              child: TextButton(
+                onPressed: () => context.go('/home'),
+                child: const Text('Lihat-lihat dulu'),
               ),
             ),
           ],

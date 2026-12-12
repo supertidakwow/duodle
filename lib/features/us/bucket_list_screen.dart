@@ -9,6 +9,7 @@ import '../../shared/format.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/confirmation_dialog.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/partner_required.dart';
 import 'bucket_provider.dart';
 
 /// SC-26 / DS-12 "Bucket List": shared dream checklist owned by the Kita
@@ -54,6 +55,11 @@ class BucketListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A shared dream list needs both people.
+    final session = ref.watch(sessionProvider);
+    if (session.user == null || session.couple == null || !session.isPaired) {
+      return const PartnerRequiredScreen();
+    }
     final items = ref.watch(bucketProvider);
     final done = items.where((i) => i.done).length;
     final total = items.length;
