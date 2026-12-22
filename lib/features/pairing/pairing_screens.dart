@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../core/network/connection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,6 +184,10 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
 
   /// Called once on init and again for "Buat kode baru" (expiry → regenerate).
   Future<void> _create() async {
+    if (ref.read(connectionProvider) == NetworkStatus.offline) {
+      setState(() => _error = 'Hubungkan perangkat ke internet untuk pairing.');
+      return;
+    }
     setState(() {
       _creating = true;
       _error = null;
@@ -206,6 +211,7 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
   /// SC-07 waiting state: while the invite is open we ask for the couple.
   /// Success is only claimed once the backend reports an active room.
   Future<void> _pollCouple() async {
+    if (ref.read(connectionProvider) == NetworkStatus.offline) return;
     final session = ref.read(sessionProvider);
     if (session.pendingInvite == null || session.isPaired) return;
     try {
@@ -373,7 +379,7 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
   }
 
   Widget _waitingCard() {
-    final offline = ref.watch(sessionProvider.select((s) => s.offline));
+    final offline = ref.watch(connectionProvider).unavailable;
     return PaperCard(
       variant: PaperCardVariant.note,
       child: Row(
@@ -510,7 +516,7 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
       });
       return;
     }
-    if (ref.read(sessionProvider).offline) {
+    if (ref.read(connectionProvider) == NetworkStatus.offline) {
       // Nothing left the device: say so plainly and keep the input.
       setState(() {
         _offlineNotice = true;
@@ -669,6 +675,10 @@ class _PairingConfirmScreenState extends ConsumerState<PairingConfirmScreen> {
   String? _error;
 
   Future<void> _accept(String code) async {
+    if (ref.read(connectionProvider) == NetworkStatus.offline) {
+      setState(() => _error = 'Hubungkan perangkat ke internet untuk pairing.');
+      return;
+    }
     setState(() {
       _accepting = true;
       _error = null;

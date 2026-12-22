@@ -1,3 +1,4 @@
+import '../../core/network/connection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,7 +38,7 @@ class HomeScreen extends ConsumerWidget {
       );
     }
 
-    final offline = session.offline;
+    final offline = ref.watch(connectionProvider).unavailable;
     final days = ref.read(backendProvider).daysTogether(couple);
     final startDate = couple.relationshipStartDate;
     final partnerName = couple.partnerName ?? 'Pasanganmu';

@@ -9,7 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import 'errors.dart';
 import 'local_journal.dart';
-import '../media/memory_vault.dart';
+import '../media/room_keys.dart';
 
 import 'backend.dart';
 import 'models.dart';
@@ -280,10 +280,13 @@ class SupabaseBackend implements DuodleBackend {
     }
     if (uid != _uid) return;
     if (_journal?.vault.user != uid || _journal?.vault.room != coupleId) {
-      final journal = LocalJournal(MemoryVault(uid, coupleId));
+      final journal = LocalJournal(RoomKeys(_client, uid, coupleId).vault);
       await journal.restore();
       if (uid != _uid) return;
       _journal = journal;
+    } else if (_journal!.vault.readFailed) {
+      await _journal!.restore();
+      if (uid != _uid) return;
     }
     _couple = Couple(
       id: coupleId,

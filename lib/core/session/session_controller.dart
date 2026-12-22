@@ -18,7 +18,6 @@ class SessionState {
     this.user,
     this.couple,
     this.phase = SessionPhase.unauthenticated,
-    this.offline = false,
     this.coverImage,
     this.pendingInvite,
   });
@@ -26,7 +25,6 @@ class SessionState {
   final UserProfile? user;
   final Couple? couple;
   final SessionPhase phase;
-  final bool offline;
 
   /// SC-07: an invite this user created that the partner has not joined.
   /// NAV-01 resumes the waiting screen instead of dropping back to SC-06.
@@ -46,7 +44,6 @@ class SessionState {
     UserProfile? user,
     Couple? couple,
     SessionPhase? phase,
-    bool? offline,
     Uint8List? coverImage,
     InviteInfo? pendingInvite,
     bool removeCover = false,
@@ -55,7 +52,6 @@ class SessionState {
     user: user ?? this.user,
     couple: couple ?? this.couple,
     phase: phase ?? this.phase,
-    offline: offline ?? this.offline,
     coverImage: removeCover ? null : (coverImage ?? this.coverImage),
     pendingInvite: clearInvite ? null : (pendingInvite ?? this.pendingInvite),
   );
@@ -96,7 +92,6 @@ class SessionController extends StateNotifier<SessionState> {
       couple: couple,
       pendingInvite: invite,
       phase: SessionPhase.authenticated,
-      offline: state.offline,
     );
   }
 

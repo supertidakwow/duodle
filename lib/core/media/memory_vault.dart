@@ -3,21 +3,24 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:synchronized/synchronized.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:krippgc_flutter/krippgc_flutter.dart' as krip;
 import 'package:path_provider/path_provider.dart';
+import 'package:synchronized/synchronized.dart';
 
+import '../data/errors.dart';
 import '../data/models.dart';
 import 'media_engines.dart';
 
 /// Satu berkas per kenangan. Panjang envelope (u32 BE), KPGE, lalu KPGF.
 /// Isi KPGF adalah satu baris JSON diikuti byte foto sesuai urutan panjangnya.
 class MemoryVault {
-  MemoryVault(this.user, this.room, {this.root});
+  MemoryVault(this.user, this.room, {this.root, this.lookupPublicKey});
 
   final String user;
   final String room;
   final Directory? root;
+  final Future<Uint8List?> Function()? lookupPublicKey;
   static const _keys = FlutterSecureStorage();
   String get _key => 'duodle.v1.$user.$room';
   bool readFailed = false;
@@ -41,18 +44,17 @@ class MemoryVault {
         if (await folder.list().any((e) => e.path.endsWith('.memory'))) {
           throw StateError('Kunci lokal tidak tersedia.');
         }
+        if (await lookupPublicKey?.call() != null) {
+          throw ValidationException(
+            'RESTORE_REQUIRED',
+            'Pulihkan kunci di Pengaturan → Kunci dan pemulihan sebelum menyimpan.',
+          );
+        }
         for (var i = 0; i < password.length; i++) {
           password[i] = random.nextInt(256);
         }
         final id = await api.createIdentity(password);
-        await _keys.write(
-          key: _key,
-          value: jsonEncode([
-            base64Encode(password),
-            base64Encode(id.encryptedIdentity),
-            base64Encode(id.publicKey),
-          ]),
-        );
+        await _store(id, password);
         return await use(api, password, id.encryptedIdentity, id.publicKey);
       }
       final values = (jsonDecode(stored) as List).cast<String>();
@@ -67,6 +69,64 @@ class MemoryVault {
       password.fillRange(0, password.length, 0);
     }
   }
+
+  Future<void> _store(krip.IdentityBundle id, Uint8List password) =>
+      _keys.write(
+        key: _key,
+        value: jsonEncode([
+          base64Encode(password),
+          base64Encode(id.encryptedIdentity),
+          base64Encode(id.publicKey),
+        ]),
+      );
+
+  Future<Uint8List?> localPublicKey() async {
+    final stored = await _keys.read(key: _key);
+    if (stored == null) return null;
+    return base64Decode((jsonDecode(stored) as List)[2]);
+  }
+
+  Future<Uint8List> ensurePublicKey() => _lock.synchronized(
+    () async => _withIdentity(
+      await _folder(),
+      (api, password, identity, key) async => key,
+    ),
+  );
+
+  Future<krip.RecoveryBundle> exportRecovery() => _lock.synchronized(
+    () async => _withIdentity(
+      await _folder(),
+      (api, password, identity, key) =>
+          krip.exportRecovery(encryptedIdentity: identity, password: password),
+    ),
+  );
+
+  Future<void> restoreRecovery(
+    Uint8List encrypted,
+    Uint8List secret,
+    Uint8List expected,
+  ) => _lock.synchronized(() async {
+    await MediaEngines.load();
+    final current = await localPublicKey();
+    if (current != null) throw StateError('Identitas lokal sudah ada.');
+    final rng = Random.secure();
+    final password = Uint8List.fromList(
+      List.generate(32, (_) => rng.nextInt(256)),
+    );
+    try {
+      final id = await krip.restoreRecovery(
+        encryptedBackup: encrypted,
+        recoveryKey: secret,
+        newPassword: password,
+      );
+      if (base64Encode(id.publicKey) != base64Encode(expected)) {
+        throw StateError('Kunci cadangan tidak cocok dengan akun ini.');
+      }
+      await _store(id, password);
+    } finally {
+      password.fillRange(0, password.length, 0);
+    }
+  });
 
   // Semua berkas sementara ada di cache privat, termasuk sumber Kompak.
   Future<T> _temporary<T>(Future<T> Function(Directory) action) async {

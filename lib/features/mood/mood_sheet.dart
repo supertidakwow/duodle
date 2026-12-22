@@ -1,3 +1,4 @@
+import '../../core/network/connection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -82,7 +83,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final mood = _selected;
     if (mood == null || _busy) return;
     setState(() => _busy = true);
-    final offline = ref.read(sessionProvider).offline;
+    final offline = ref.read(connectionProvider).unavailable;
     await ref
         .read(moodsProvider.notifier)
         .setMood(mood, _noteController.text.trim());
@@ -94,7 +95,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     if (offline) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Tersimpan di perangkat, menunggu koneksi.'),
+          content: Text('Mood tersimpan selama sesi ini.'),
         ),
       );
     }
@@ -116,7 +117,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionProvider).user;
-    final offline = ref.watch(sessionProvider.select((s) => s.offline));
+    final offline = ref.watch(connectionProvider).unavailable;
     final partner = ref.watch(
       sessionProvider.select((s) => s.couple?.partnerName ?? 'Pasanganmu'),
     );
@@ -260,8 +261,8 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                 Text(
                   hasExisting
                       ? (offline
-                            ? 'Tersimpan di perangkat, menunggu koneksi'
-                            : 'Dibagikan ke $partner · '
+                            ? 'Mood tersimpan selama sesi ini'
+                            : 'Disimpan di sesi ini · '
                                   '${DateFormat.Hm().format(mine.updatedAt ?? DateTime.now())}')
                       : 'Belum dibagikan ke $partner',
                   style: DuodleTheme.listSubtitle,

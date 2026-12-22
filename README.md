@@ -16,7 +16,9 @@ dart run tool/build_engines.dart android
 flutter run --dart-define-from-file=.env.json
 ```
 
-Setelah masuk dan pairing, buka **Kenangan → Tambah kenangan**. Pilih foto atau tulis catatan, simpan, lalu buka kembali dari timeline. Kenangan hanya dapat dibuka di perangkat ini dengan akun dan ruang yang sama. Data aplikasi atau kunci yang hilang belum bisa dipulihkan dari server. Mood, surat, agenda, daftar rencana dan coretan masih lokal selama sesi, tanpa pengiriman lintas perangkat.
+Terapkan [migrasi kunci ruang](supabase/migrations/20261222000000_room_keys.sql) setelah migrasi awal Supabase. Pembuatan identitas pertama memerlukan koneksi untuk memeriksa apakah akun sudah memiliki kunci di ruang itu. Identitas lokal yang sudah ada tetap dapat dipakai tanpa mengambil kunci dari server.
+
+Setelah masuk dan pairing, buka **Kenangan → Tambah kenangan**. Pilih foto atau tulis catatan, simpan, lalu buka kembali dari timeline. Buka **Kita → Pengaturan → Kunci dan pemulihan** untuk memverifikasi pasangan dan mencadangkan identitas. Kode pemulihan hanya mengembalikan kunci. Foto dan catatan belum disinkronkan ke server. Mood, surat, agenda, daftar rencana dan coretan masih lokal selama sesi, tanpa pengiriman lintas perangkat.
 
 ## Tes komputer
 

@@ -10,7 +10,15 @@ Duodle mengatur urutan kerja melalui [MediaEngines](../lib/core/media/media_engi
 4. Satu file .memory berisi panjang envelope 4 byte big-endian, KPGE dan KPGF. Aplikasi mengganti file lama setelah penulisan selesai. File kerja dan thumbnail sementara dibersihkan di blok finally. Penghentian paksa dapat menyisakan file sementara di cache.
 5. Saat membaca, KripPGC memeriksa autentikasi. Aplikasi mencocokkan ID, pemilik dan ruang. File gagal dibuka dilewati dengan peringatan. Foto yang berhasil dibaca berada di RAM selama sesi. Album besar bisa memperlambat masuk dan meningkatkan penggunaan RAM.
 
-Identitas terenkripsi dan sandi acak 32 byte disimpan bersama melalui flutter_secure_storage per akun dan ruang. Perlindungan bergantung pada keamanan perangkat. Logout melepaskan jurnal dari sesi dan mempertahankan berkas lokal. Belum ada unggahan, pemulihan kunci, atau pertukaran kunci pasangan. Jangan mengandalkan penyimpanan ini sebagai satu-satunya salinan.
+Identitas terenkripsi dan sandi acak 32 byte disimpan bersama melalui flutter_secure_storage per akun dan ruang. Perlindungan bergantung pada keamanan perangkat. Logout melepaskan jurnal dari sesi dan mempertahankan berkas lokal. Galeri asli tetap utuh. Menghapus kenangan menghapus berkas lokal Duodle. Jangan mengandalkan penyimpanan ini sebagai satu-satunya salinan.
+
+## Kunci dan pemulihan
+
+- Setelah pairing, kedua pengguna membuka **Kita → Pengaturan → Kunci dan pemulihan** dan memilih **Bagikan kunci publik**. Kunci KPGP berlaku untuk satu akun di satu ruang. Hanya anggota aktif yang bisa membacanya.
+- Cocokkan seluruh sidik kunci di HP masing-masing secara langsung atau lewat panggilan tepercaya. Setelah pengguna mengonfirmasi, Duodle menyimpan sidik kunci pasangan di perangkat. Gunakan RoomKeys.verifiedRecipient sebelum berbagi. Jika kunci berubah, verifikasi ulang. Langkah ini belum mengirim foto.
+- Pilih **Cadangkan identitas** di HP asal. Simpan kode rahasia di pengelola kata sandi terpisah. Setelah konfirmasi, aplikasi mengunggah KPGR terenkripsi untuk pemilik akun. Tunggu sampai layar mengonfirmasi cadangan tersedia. Kode KPGK tidak dikirim. Versi ini mendukung satu cadangan per akun dan ruang tanpa penggantian atau rotasi.
+- Di HP baru, masuk ke akun dan ruang aktif yang sama. Masukkan kode di **Kunci dan pemulihan**. Aplikasi memeriksa kunci publik hasil pemulihan sebelum menyimpan identitas lokal. Kunci lokal yang sudah ada tidak ditimpa. Verifikasi kembali pasangan di perangkat baru.
+- Jika ruang berakhir, akses server ke kedua tabel ditutup. Jika kode hilang dan HP lama tidak tersedia, login saja tidak bisa membuka arsip. Cadangan identitas tidak memindahkan berkas .memory. Belum ada fitur transfer foto antar-HP.
 
 ## Alur demo dan API berbagi
 
@@ -98,3 +106,11 @@ await engines.open(
 - Gunakan folder privat dan file sumber yang stabil. Panggil createIdentity hanya saat membuat identitas. Simpan identitas terenkripsi agar bisa membuka file lagi. Verifikasi fingerprint sebelum memberi akses.
 - Urutan envelope mengikuti urutan penerima. Pada contoh, indeks 1 milik Bob. Pakai envelope thumbnail untuk membuka thumbnail. Simpan kedua daftar envelope sebelum menghapus direktori hasil. Tanpa envelope, payload tidak bisa dibuka.
 - Ukuran, format dan waktu foto dalam hasil Dart masih berupa metadata lokal. Lindungi metadata sebelum sinkronisasi. Jangan mengirim password, identitas pribadi atau file sumber ke backend.
+
+## Saat koneksi terputus
+
+Duodle memakai connectivity_plus untuk memantau jaringan perangkat. Saat jaringan tersedia, aplikasi memeriksa endpoint /auth/v1/health proyek Supabase dengan batas waktu lima detik. Pemeriksaan tidak membawa foto, identitas kriptografi, atau token sesi. Status ini menunjukkan koneksi perangkat ke layanan Duodle. Aplikasi tidak memublikasikan kehadiran pengguna kepada pasangan.
+
+Pemeriksaan berjalan saat jaringan berubah, saat aplikasi kembali aktif, dan setiap 60 detik saat online atau 15 detik saat koneksi bermasalah. Pengguna juga dapat mengetuk **Koneksi Duodle** di Pengaturan.
+
+Dalam sesi aktif dengan identitas lokal, membuka dan menyimpan kenangan tidak memerlukan koneksi. Masuk kembali, memuat keanggotaan ruang saat aplikasi dimulai, pemeriksaan kunci pertama, pairing, pencadangan dan pemulihan identitas memerlukan akses server. Koneksi pulih tidak memicu unggahan kenangan.

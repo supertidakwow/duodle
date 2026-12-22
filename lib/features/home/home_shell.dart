@@ -1,9 +1,9 @@
+import '../../core/network/connection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
-import '../../core/session/session_controller.dart';
 import '../letters/letters_provider.dart';
 
 /// NAV-02: four persistent tab branches (Beranda · Kenangan · Surat · Kita)
@@ -211,8 +211,8 @@ class OfflineBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final offline = ref.watch(sessionProvider.select((s) => s.offline));
-    if (!offline) return const SizedBox.shrink();
+    final network = ref.watch(connectionProvider);
+    if (!network.unavailable) return const SizedBox.shrink();
     return Material(
       color: DuodleTheme.vanilla,
       child: SafeArea(
@@ -232,7 +232,7 @@ class OfflineBanner extends ConsumerWidget {
               const SizedBox(width: DuodleTheme.s),
               Expanded(
                 child: Text(
-                  'Kamu sedang offline. Menampilkan data terakhir yang tersedia.',
+                  '${network.label} Kenangan lokal tetap tersedia.',
                   style: DuodleTheme.listSubtitle.copyWith(
                     color: DuodleTheme.ink,
                   ),

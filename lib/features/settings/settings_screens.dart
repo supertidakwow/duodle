@@ -1,3 +1,7 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import '../../core/media/room_keys.dart';
+import 'room_keys_screen.dart';
+import '../../core/network/connection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +30,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
+    final network = ref.watch(connectionProvider);
     final session = ref.watch(sessionProvider);
     final user = session.user;
     final backend = ref.read(backendProvider);
@@ -62,6 +67,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             DuodleTheme.xxxl,
           ),
           children: [
+            SettingsCardTile(
+              icon: network.unavailable ? Icons.wifi_off_outlined : Icons.wifi,
+              title: 'Koneksi Duodle',
+              subtitle: network.label,
+              trailing: const Icon(Icons.refresh),
+              onTap: () => ref.read(connectionProvider.notifier).refresh(),
+            ),
+            if (user != null && session.isPaired && session.couple?.partnerId != null)
+              SettingsCardTile(
+                icon: Icons.key_outlined,
+                title: 'Kunci dan pemulihan',
+                subtitle: 'Verifikasi pasangan dan cadangkan identitas',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final couple = session.couple!;
+                  final keys = RoomKeys(Supabase.instance.client,user.id,couple.id);
+                  final restored = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(builder: (_) => RoomKeysScreen(keys,couple.partnerId!)));
+                  if (restored == true && mounted) {
+                    await ref.read(sessionProvider.notifier).refreshCouple();
+                    if(context.mounted) { ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content:Text('Identitas dipulihkan. Verifikasi ulang kunci pasangan.')));
+                    }
+                  }
+                },
+              ),
             const StationeryLabel('Notifikasi'),
             SettingsCardTile(
               icon: Icons.notifications_outlined,

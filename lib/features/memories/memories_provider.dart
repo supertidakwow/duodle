@@ -12,8 +12,7 @@ class MemoriesNotifier extends StateNotifier<List<Memory>> {
     _refresh();
     // FR-24 / NAV-06: reload when the room or session changes.
     _ref.listen(sessionProvider, (previous, next) {
-      if (previous?.couple?.id != next.couple?.id ||
-          previous?.phase != next.phase) {
+      if (previous != next) {
         _refresh();
       }
     });
