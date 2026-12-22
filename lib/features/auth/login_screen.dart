@@ -9,13 +9,6 @@ import '../../shared/widgets/doodle_button.dart';
 import 'auth_widgets.dart';
 
 /// DS-02 Login / SC-02 (P0, guard G).
-///
-/// Email + password with a visibility toggle, inline validation and a
-/// generic failure message that never confirms whether the address exists
-/// (FR-01). Google/Apple are NOT implemented in v0.3, so the OAuth block of
-/// the artboard is omitted entirely — no dead buttons (PRD-Design §6.1).
-/// A successful login hands the destination to the bootstrap guard (NAV-01):
-/// `context.go('/')`, never `/home` or `/pairing`.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -56,7 +49,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (mounted) context.go('/');
     } on AuthException catch (e) {
       // FR-01: one generic message for a wrong password and an unknown
-      // account — the reply must not leak whether the email is registered.
       if (mounted) {
         setState(
           () => _error = e.code == 'INVALID_CREDENTIALS'
@@ -66,7 +58,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } catch (_) {
       // NAV-01: a network/auth failure is not a logout — keep the session
-      // and retry here.
       if (mounted) {
         setState(() => _error = 'Koneksi terputus. Coba lagi.');
       }
@@ -169,8 +160,4 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 }
 
 /// DS-02b Daftar / SC-03 (P0, guard G).
-///
-/// "Buat akun": name, email, password (min 8, visibility toggle). Success
 /// goes back through the bootstrap guard (NAV-01) — the guard decides
-/// whether the new account lands in pairing or in the room. No OAuth block:
-/// Google/Apple are not implemented in v0.3 (FR-28), so nothing dead is

@@ -4,9 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
 import 'empty_state.dart';
 
-/// Shown on screens that need BOTH people (letters composer, memory editor,
-/// bucket list) while the account is still unpaired. The room can be
-/// browsed before pairing, but these actions cannot.
+/// Shown on screens that need BOTH people (letters composer, memory editor, bucket list) while the account is still unpaired.
 class PartnerRequiredScreen extends StatelessWidget {
   const PartnerRequiredScreen({super.key});
 

@@ -42,7 +42,7 @@ class PairingCodeBanner extends StatelessWidget {
                     label,
                     overflow: TextOverflow.ellipsis,
                     style: DuodleTheme.listTitle.copyWith(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: DuodleTheme.muted,
                     ),
                   ),
@@ -74,7 +74,7 @@ class PairingCodeBanner extends StatelessWidget {
                   '$minutesLeft $unit',
                   style: const TextStyle(
                     fontFamily: DuodleTheme.fontBody,
-                    fontSize: 11,
+                    fontSize: 13,
                     color: DuodleTheme.muted,
                   ),
                 ),

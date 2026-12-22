@@ -3,9 +3,14 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart' show ChangeNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+
 import '../config/feature_flags.dart';
+import '../config/supabase_env.dart';
+import '../data/backend.dart';
 import '../data/mock_backend.dart';
 import '../data/models.dart';
+import '../data/supabase_backend.dart';
 
 /// Session state: unauthenticated → authenticated (paired or unpaired).
 enum SessionPhase { unauthenticated, authenticated }
@@ -71,7 +76,7 @@ class SessionRefresh extends ChangeNotifier {
 class SessionController extends StateNotifier<SessionState> {
   SessionController(this._backend, this._refresh) : super(const SessionState());
 
-  final MockBackend _backend;
+  final DuodleBackend _backend;
   final SessionRefresh _refresh;
 
   @override
@@ -81,16 +86,20 @@ class SessionController extends StateNotifier<SessionState> {
   }
 
   /// SC-00 bootstrap: resolve session + membership. A network failure here
-  /// is NOT a logout (NAV-01); the mock backend is synchronous.
+  /// is NOT a logout (NAV-01).
   Future<void> bootstrap() async {
-    final user = state.user;
+    // Supabase restores its persisted session on cold start; the mock has
+    final user = state.user ?? await _backend.restoredUser();
     if (user == null) return;
+    await _backend.syncRoom();
     final couple = _backend.coupleOf(user.id);
     final invite = _backend.pendingInviteOf(user.id);
-    state = state.copyWith(
+    state = SessionState(
+      user: user,
       couple: couple,
       pendingInvite: invite,
-      clearInvite: invite == null,
+      phase: SessionPhase.authenticated,
+      offline: state.offline,
     );
   }
 
@@ -109,6 +118,7 @@ class SessionController extends StateNotifier<SessionState> {
 
   Future<void> login({required String email, required String password}) async {
     final user = await _backend.login(email: email, password: password);
+    await _backend.syncRoom();
     final couple = _backend.coupleOf(user.id);
     state = SessionState(
       user: user,
@@ -142,6 +152,7 @@ class SessionController extends StateNotifier<SessionState> {
   Future<void> refreshCouple() async {
     final user = state.user;
     if (user == null) return;
+    await _backend.syncRoom();
     final couple = _backend.coupleOf(user.id);
     state = state.copyWith(
       couple: couple,
@@ -190,6 +201,7 @@ class SessionController extends StateNotifier<SessionState> {
 
   /// FR-01: logout clears session and account cache.
   Future<void> logout() async {
+    await _backend.logout();
     state = state.cleared();
   }
 
@@ -207,7 +219,14 @@ class SessionController extends StateNotifier<SessionState> {
   }
 }
 
-final backendProvider = Provider<MockBackend>((ref) => MockBackend());
+/// Real Supabase when launched with credentials, otherwise the in-memory
+/// backend (tests, offline demo).
+final backendProvider = Provider<DuodleBackend>((ref) {
+  if (SupabaseEnv.configured) {
+    return SupabaseBackend(Supabase.instance.client);
+  }
+  return MockBackend();
+});
 
 final sessionRefreshProvider = Provider<SessionRefresh>((ref) {
   final refresh = SessionRefresh();

@@ -16,14 +16,7 @@ import '../../shared/widgets/partner_required.dart';
 import 'letters_provider.dart';
 
 /// SC-12 / DS-06 + S · Letters Empty (P0): letter list with direction labels
-/// (`Dari <name>` / `Untuk <name>`), preview, timestamp and pending/failed
-/// states carried by icon + text, never color alone. Unread is a local-only
 /// marker — no read receipt is ever sent to the sender (FR-09/FR-10).
-///
-/// This is a tab root: no back arrow in the header (NAV-02 — Android back
-/// from a non-home root goes to Beranda via the shell/router). Exactly ONE
-/// "Tulis" CTA is visible at a time: the header pill on the populated list,
-/// the single empty-state CTA when there are no letters (S · Letters Empty).
 class LettersScreen extends ConsumerWidget {
   const LettersScreen({super.key});
 
@@ -42,7 +35,6 @@ class LettersScreen extends ConsumerWidget {
         child: Column(
           children: [
             // Header: title + ONE "Tulis" pill (hidden while the empty
-            // state shows its own single CTA — no duplicate CTAs).
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 DuodleTheme.pageMargin,
@@ -121,8 +113,6 @@ class LettersScreen extends ConsumerWidget {
 }
 
 /// PRD-Design §7 LetterTile variants: unread, read, pending, failed.
-/// Every state pairs an icon with a text label so meaning never relies on
-/// color alone (DG-06).
 class LetterTile extends StatelessWidget {
   const LetterTile({
     super.key,
@@ -234,7 +224,7 @@ class LetterTile extends StatelessWidget {
                               'Baru',
                               style: TextStyle(
                                 color: DuodleTheme.onPrimary,
-                                fontSize: 10,
+                                fontSize: 13,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -246,14 +236,14 @@ class LetterTile extends StatelessWidget {
                       preview,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: DuodleTheme.listSubtitle.copyWith(fontSize: 12.5),
+                      style: DuodleTheme.listSubtitle.copyWith(fontSize: 13.5),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       DateFormat('EEE, d MMM · HH.mm', 'id')
                           .format(letter.createdAt),
                       style: DuodleTheme.listSubtitle.copyWith(
-                        fontSize: 11,
+                        fontSize: 13,
                         // Pen DS-06: unread tile meta reads in primary.
                         color: unread ? DuodleTheme.primary : null,
                         fontWeight: FontWeight.bold,
@@ -279,7 +269,7 @@ class LetterTile extends StatelessWidget {
                                 ? 'Barusan · menunggu koneksi'
                                 : 'Gagal terkirim · coba lagi',
                             style: DuodleTheme.listSubtitle.copyWith(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: pending
                                   ? DuodleTheme.warning
                                   : DuodleTheme.error,
@@ -300,9 +290,6 @@ class LetterTile extends StatelessWidget {
 }
 
 /// SC-14 / DS-06b (P0): letter detail on a paper sheet — sender, time,
-/// long-form Gaegu body and an honest status footnote for own letters.
-/// Author delete lives in the overflow menu (⋮ → "Hapus surat") with a
-/// confirmation, never a bare trash icon. This surface is outside the shell:
 /// Back only, no navbar (NAV-10).
 class LetterDetailScreen extends ConsumerWidget {
   const LetterDetailScreen({super.key, required this.letterId});
@@ -402,7 +389,6 @@ class LetterDetailScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: DuodleTheme.background,
       // DS-06b header row: back arrow + inline title block ("Surat dari Raka"
-      // 22 Gochi + date meta), no AppBar chrome.
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -440,7 +426,7 @@ class LetterDetailScreen extends ConsumerWidget {
                           DateFormat('EEEE, d MMM · HH.mm', 'id')
                               .format(letter.createdAt),
                           style: DuodleTheme.listSubtitle.copyWith(
-                            fontSize: 11,
+                            fontSize: 13,
                           ),
                         ),
                       ],
@@ -536,8 +522,6 @@ class LetterDetailScreen extends ConsumerWidget {
               ),
             ),
             // Status footnote — own letters only, honest wording per
-            // DS-06b ("Tersimpan di ruang kalian", never "auto-saved to
-            // Kenangan"). Icon + text, never color alone.
             if (isMine)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -568,17 +552,7 @@ class LetterDetailScreen extends ConsumerWidget {
   }
 }
 
-/// SC-13 (P0) rebuilt to `DS-06a Compose Letter`: AppBar-less page with a
-/// display title, a fixed "Untuk kamu," salutation, one large paper sheet
-/// holding the full-height letter field, the character counter and the
-/// autosave note at the sheet's bottom, and ONE full-width terracotta
-/// "Kirim surat" CTA pinned above the safe-area bottom.
-///
-/// Draft autosave (NAV-05): every edit is debounced (~400 ms) into
-/// [ComposeLetterScreen.draft], a session-scoped in-memory field; the draft
-/// is restored on init and flushed on dispose, so leaving the screen never
-/// loses text and no discard dialog is needed. The draft is cleared only
-/// when the letter is actually sent or queued.
+/// SC-13 compose letter per `DS-06a`: AppBar-less page with a header row and the send CTA in the body.
 class ComposeLetterScreen extends ConsumerStatefulWidget {
   const ComposeLetterScreen({super.key, this.fallback});
 
@@ -608,7 +582,6 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
   @override
   void dispose() {
     // Flush any keystroke still inside the debounce window so "Draft
-    // tersimpan otomatis" is always true.
     _debounce?.cancel();
     ComposeLetterScreen.draft = _controller.text;
     _controller.dispose();
@@ -647,7 +620,6 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
         context.go('/letters');
       case LetterStatus.pending:
         // Queued locally — the draft is consumed, the status shows in the
-        // list ("Tersimpan di perangkat, menunggu koneksi").
         ComposeLetterScreen.draft = '';
         context.go('/letters');
         ScaffoldMessenger.of(context).showSnackBar(
@@ -672,7 +644,6 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
     }
     return PopScope<Object?>(
       // Drafts autosave, so leaving never loses text — no discard dialog.
-      // Back/cancel still honors the external-entry fallback (NAV-03).
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;

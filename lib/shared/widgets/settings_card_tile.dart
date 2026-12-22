@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
 
-/// Rounded list-tile card matching the design file rows: surface fill,
-/// 12 radius, vanilla icon disc, bold title + muted subtitle and a
-/// trailing widget (chevron or PaperToggle). Reusable across screens.
+/// Rounded list-tile card matching the design file rows: surface fill, 12 radius, vanilla icon disc, bold title + muted subtitle…
 class SettingsCardTile extends StatelessWidget {
   const SettingsCardTile({
     super.key,

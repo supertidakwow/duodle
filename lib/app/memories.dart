@@ -194,7 +194,7 @@ class _AddMemoryState extends State<AddMemory> {
     ),
     const Text(
       'Foto dipilih lewat Android Photo Picker. Duodle tidak mengakses seluruh galeri kalian.',
-      style: TextStyle(fontSize: 12, color: muted, height: 1.6),
+      style: TextStyle(fontSize: 13, color: muted, height: 1.6),
     ),
     gap,
     FilledButton(
@@ -235,8 +235,8 @@ class _CalendarState extends State<CalendarPage> {
       Wrap(
         spacing: 16,
         children: const [
-          Text('● Agenda', style: TextStyle(color: clay, fontSize: 12)),
-          Text('◇ Hari pilihan', style: TextStyle(color: muted, fontSize: 12)),
+          Text('● Agenda', style: TextStyle(color: clay, fontSize: 13)),
+          Text('◇ Hari pilihan', style: TextStyle(color: muted, fontSize: 13)),
         ],
       ),
       Section(dateLabel(day)),
@@ -280,7 +280,7 @@ class _PlansState extends State<Plans> {
     return PaperPage('Bucket list', [
       Text(
         '$complete dari ${plans.length} selesai',
-        style: const TextStyle(color: muted, fontSize: 12),
+        style: const TextStyle(color: muted, fontSize: 13),
       ),
       smallGap,
       ClipRRect(

@@ -1,9 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// NAV-07: feature flags guard UI, routes and (in production) server
-/// endpoints. Disabled features must not expose CTAs ("Tidak ada CTA yang
-/// mengarah ke fitur belum aktif"). Defaults follow PRD v0.3: F12/F13/F18
-/// and data export are stretch/P2 and ship OFF.
+/// NAV-07: feature flags guard UI, routes and (in production) server endpoints.
 class FeatureFlags {
   const FeatureFlags({
     this.places = false,

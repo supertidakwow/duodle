@@ -9,17 +9,7 @@ import '../../shared/widgets/confirmation_dialog.dart';
 import 'mood_provider.dart';
 
 /// SC-11 / DS-05 Mood Sheet (P0): a real modal bottom sheet (PaperSheet —
-/// drag handle, title row "Suasana hari ini" + close, theme surface shape),
 /// not a centered popup and not a new page (NAV-10: sheets sit over a root).
-///
-/// Six mood chips carry icon + label + a selection check, so selection is
-/// never color-only. The optional note is capped at 280 chars. Dismissing
-/// after edits (X, barrier tap, drag handle or Android back) routes through
-/// the NAV-05 dirty guard ("Buang perubahan?" / Batal / Buang). Barrier taps
-/// and back go through [PopScope] (`maybePop`); the SDK's own drag handle is
-/// disabled because it pops the route directly, and [MoodSheet] draws its
-/// own handle that calls the same guarded close path. Simpan commits; while
-/// offline the result is labelled honestly as pending on the device.
 class MoodSheet extends ConsumerStatefulWidget {
   const MoodSheet({super.key, this.showHandle = false});
 
@@ -93,7 +83,6 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     if (mood == null || _busy) return;
     setState(() => _busy = true);
     // Mock backend commits instantly; when the session is offline the
-    // honest label is "pending on device", never "shared".
     final offline = ref.read(sessionProvider).offline;
     await ref
         .read(moodsProvider.notifier)
@@ -103,8 +92,6 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     // Commit path: pop directly, the dirty guard does not apply.
     Navigator.pop(context);
     // Success needs no snackbar: the home mood card visibly updates and the
-    // section header shows "Diperbarui HH.mm". A floating snackbar here would
-    // only cover the bottom of the screen. Offline keeps its honest notice.
     if (offline) {
       messenger.showSnackBar(
         const SnackBar(
@@ -122,7 +109,6 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     // Deletion is invisible elsewhere on screen (the card resets to "Belum
-    // dipilih"), so this one snackbar is the only feedback.
     messenger.showSnackBar(
       const SnackBar(content: Text('Mood hari ini dihapus.')),
     );
@@ -143,8 +129,6 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
 
     return PopScope<Object?>(
       // Barrier taps and Android back call `maybePop`, so this guard sees
-      // them; the SDK drag handle is disabled (it would pop directly) and
-      // the sheet's own handle below calls [_requestClose] instead.
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _requestClose();
@@ -170,7 +154,6 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
               children: [
                 if (widget.showHandle)
                   // Guarded drag handle: tap or drag-down closes through
-                  // the same dirty-confirm path as X / barrier / back.
                   Semantics(
                     label: 'Tutup',
                     child: GestureDetector(
@@ -258,8 +241,6 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                 ),
                 const SizedBox(height: DuodleTheme.s),
                 // Privacy footnote + honest share status (FR-08). Never
-                // claims "dibagikan" before a commit, and labels the
-                // offline commit as pending on the device.
                 Row(
                   children: [
                     const Icon(
@@ -433,14 +414,7 @@ class MoodDialog extends StatelessWidget {
   }
 }
 
-/// Entry action used by Home (SC-10 tap mood sendiri → SC-11). Real modal
-/// bottom sheet with the theme PaperSheet (surface, rounded top). The SDK
-/// drag handle is off ([MoodSheet] draws its own guarded handle) so every
-/// dismiss path — handle, X, barrier, back — passes the dirty confirm.
-/// Root navigator: the sheet is pushed from inside the shell branch, and
-/// NAV-10 wants it over the whole shell — navbar behind a non-interactive
-/// scrim — not sandwiched under the capsule bar (extendBody paints the bar
-/// above branch-route sheets and steals their bottom-edge taps).
+/// Entry action used by Home (SC-10 tap mood sendiri → SC-11): real modal bottom sheet.
 Future<void> showMoodSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,

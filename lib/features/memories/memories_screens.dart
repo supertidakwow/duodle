@@ -1,28 +1,5 @@
 /// v0.3 P1 — F08 Kenangan + F09 Kalender.
-///
-/// Implements SC-21 (timeline), SC-22A (source sheet), SC-22/SC-23E (memory
-/// editor, create + edit), SC-23 (detail), SC-24 (calendar), SC-25/SC-25A
 /// (event editor + date-time modal) per SRS §7.6/§7.7 (FR-26, FR-31, NAV-11)
-/// and PRD-Design §6/§6.1 rows DS-09, DS-09b, DS-10, DS-10a, DS-11, DS-11b,
-/// DS-11c.
-///
-/// Router wiring (`lib/app/router.dart`):
-///  * `/memories`                → [MemoriesScreen] (shell branch root, navbar)
-///  * `/memories/calendar`       → [CalendarScreen] (nested branch, navbar)
-///  * `/memories/source`         → [MemorySourceSheetRoute] (outside shell)
-///  * `/memories/new`            → [AddMemoryScreen] (outside shell)
-///  * `/memories/calendar/event` → [EventEditorScreen] (outside shell, `?id=`)
-///  * `/memories/:id`            → [MemoryDetailScreen] (wired by the lead)
-///
-/// Draft / edit stashing (this GoRouter setup gives the editor routes no
-/// `extra` and no path parameter, so cross-route draft state uses two small
-/// in-file Riverpod stashes — the only mutable state that outlives a route):
-///  * [pendingMemoryPhotosProvider] — photo bytes picked by the source sheet
-///    (SC-22A/SC-22B → local draft only, never an upload, NAV-11). Consumed
-///    once by [AddMemoryScreen] on entry.
-///  * [pendingMemoryEditProvider] — memory id stashed by
-///    [MemoryDetailScreen]'s "Ubah kenangan" so [AddMemoryScreen] opens in
-///    edit (SC-23E) mode. Also consumed once on entry.
 library;
 
 import 'dart:typed_data';
@@ -50,15 +27,12 @@ import 'memories_provider.dart';
 // ─── Draft / edit stashes (NAV-11: local drafts, no auto-upload) ────────────
 
 /// Photo bytes staged by the source sheet or the editor's gallery button.
-/// [AddMemoryScreen] consumes and clears this on entry; picking alone never
 /// uploads or saves anything (FR-26, NAV-11).
 final pendingMemoryPhotosProvider = StateProvider<List<Uint8List>>(
   (ref) => const [],
 );
 
-/// Memory id for SC-23E: [MemoryDetailScreen] stashes it, then pushes
-/// `/memories/new`; [AddMemoryScreen] consumes it and loads the memory from
-/// `memoriesProvider` in edit mode.
+/// Memory id for SC-23E: [MemoryDetailScreen] stashes it, then pushes `/memories/new`; [AddMemoryScreen] consumes it and loads…
 final pendingMemoryEditProvider = StateProvider<String?>((ref) => null);
 
 /// FR-26: hard cap of 0–10 photos per memory.
@@ -66,9 +40,7 @@ const int _maxMemoryPhotos = 10;
 
 // ─── SC-21 · DS-09 — Kenangan / Timeline ────────────────────────────────────
 
-/// DS-09: reverse-chronological timeline of photo + note cards with a
-/// Timeline/Kalender filter (NO Bucket List chip — §6.1 DS-09) and a round
-/// "+" that opens the source sheet.
+/// DS-09: reverse-chronological timeline of photo + note cards with a Timeline/Kalender filter (NO Bucket List chip — §6.1 DS-09)…
 class MemoriesScreen extends ConsumerWidget {
   const MemoriesScreen({super.key});
 
@@ -118,7 +90,6 @@ class MemoriesScreen extends ConsumerWidget {
               ),
             ),
             // §6.1 DS-09: exactly two options. Kalender is a nested branch
-            // route, so the navbar and the Kenangan tab stay visible.
             _SegmentedFilter(
               options: const ['Timeline', 'Kalender'],
               selectedIndex: 0,
@@ -307,9 +278,7 @@ class _MemoryTimelineCard extends StatelessWidget {
 
 // ─── SC-24 · DS-11 — Kalender (nested under the Kenangan branch) ────────────
 
-/// DS-11: month grid with agenda/anniversary/photo markers, a legend, the
-/// selected-day agenda below, and a round "+" for the event editor. The
-/// Timeline/Kalender filter returns to `/memories` (popOrGo).
+/// DS-11: month grid with agenda/anniversary/photo markers, a legend, the selected-day agenda below, and a round "+" for the…
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
@@ -490,7 +459,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     ),
                     const SizedBox(height: DuodleTheme.m),
                     // Informatif legend only — the dots mark the grid, they
-                    // are not routes (FR-31: no fake routes).
                     Wrap(
                       spacing: DuodleTheme.l,
                       runSpacing: DuodleTheme.xs,
@@ -762,12 +730,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
 // ─── SC-22A · DS-10a — Pilih sumber ─────────────────────────────────────────
 
-/// DS-10a: a bottom-sheet-styled card over a scrim (route lives outside the
-/// shell, so the sheet is painted here rather than via showModalBottomSheet).
-/// Kamera/Galeri produce a LOCAL draft only (NAV-11): the bytes go into
-/// [pendingMemoryPhotosProvider] and the editor replaces this route, so
-/// back from the editor returns to Kenangan, not a stale sheet. Cancel keeps
-/// everything untouched.
+/// DS-10a: bottom-sheet-styled source picker over a scrim (outside the shell).
 class MemorySourceSheetRoute extends ConsumerStatefulWidget {
   const MemorySourceSheetRoute({super.key});
 
@@ -1029,7 +992,7 @@ class _SourceOption extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: DuodleTheme.listSubtitle.copyWith(fontSize: 12),
+                      style: DuodleTheme.listSubtitle.copyWith(fontSize: 13),
                     ),
                   ],
                 ),
@@ -1050,10 +1013,7 @@ class _SourceOption extends StatelessWidget {
 // ─── SC-22 / SC-23E · DS-10 — Tambah / Ubah kenangan ────────────────────────
 
 /// DS-10: Judul (opsional, ≤80), Tanggal (default hari ini), cerita ≤2000,
-/// foto 0–10. FR-26: a note-only memory (0 foto) saves as long as judul or
-/// cerita is filled — a photo is NOT required. Edit mode (SC-23E) is entered
-/// via [pendingMemoryEditProvider]; picked photos arrive via
-/// [pendingMemoryPhotosProvider]. No navbar (route sits outside the shell).
+/// DS-10: Judul (opsional, ≤80), Tanggal (default hari ini), cerita ≤2000, foto 0–10.
 class AddMemoryScreen extends ConsumerStatefulWidget {
   const AddMemoryScreen({super.key});
 
@@ -1081,8 +1041,6 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
   void initState() {
     super.initState();
     // Consume the cross-route stashes. Reads are safe here; the provider
-    // writes that clear them are deferred to a post-frame callback because
-    // Riverpod forbids mutations while the widget tree is building.
     final pendingPhotos = ref.read(pendingMemoryPhotosProvider);
     if (pendingPhotos.isNotEmpty) {
       _photos = List.of(pendingPhotos);
@@ -1191,7 +1149,6 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
         );
       } else {
         // Trimmed strings (possibly empty) so clearing a field actually
-        // clears it; tags are preserved by passing null.
         await notifier.update(
           memoryId: id,
           expectedVersion: _version,
@@ -1431,7 +1388,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                                       Text(
                                         'Foto',
                                         style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 13,
                                           color: DuodleTheme.primary,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -1584,9 +1541,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
 // ─── SC-23 · DS-09b — Detail kenangan ───────────────────────────────────────
 
 /// DS-09b: main photo (swipeable when several) + thumbnails, display title,
-/// story, date, tags, author line. Overflow ⋮ appears ONLY for the author
-/// ("Ubah kenangan" / "Hapus kenangan" — no duplicated inline buttons).
-/// No navbar; Back → popOrGo('/memories').
+/// DS-09b: main photo (swipeable when several) + thumbnails, display title, story, date, tags, author line.
 class MemoryDetailScreen extends ConsumerStatefulWidget {
   const MemoryDetailScreen({super.key, required this.memoryId});
 
@@ -1670,7 +1625,6 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
         title: const Text('Kenangan'),
         actions: [
           // §6.1 DS-09b: overflow only for the author; no duplicate edit/
-          // delete controls elsewhere.
           if (isAuthor)
             PopupMenuButton<String>(
               tooltip: 'Menu kenangan',
@@ -1871,12 +1825,7 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
 
 // ─── SC-25 / SC-25A · DS-11b + DS-11c — Agenda ──────────────────────────────
 
-/// DS-11b: agenda editor. Judul (wajib), catatan, "Tanggal & waktu" opens the
-/// SC-25A modal (Pilih fills the draft WITHOUT saving, Batal mutates nothing
-/// — NAV-11), "Pengulangan" shows "Sekali saja" only (FR-31 rename, no
-/// recurrence control), "Ingatkan saya" switch (reminder at 09.00 on the day,
-/// per-user), edit mode offers "Hapus agenda". 409 → inline error + reload.
-/// No navbar.
+/// DS-11b: agenda editor. Judul (wajib), catatan, "Tanggal & waktu" opens the date-time modal.
 class EventEditorScreen extends ConsumerStatefulWidget {
   const EventEditorScreen({super.key, this.eventId});
 
@@ -2215,8 +2164,6 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
               ),
               const SizedBox(height: DuodleTheme.l),
               // FR-31 / §6.1 DS-11b: label renamed “Pribadi” → “Pengulangan”,
-              // value is display-only — v1.0 has no recurrence besides
-              // “Sekali saja”, so this is a state, not a dead control.
               Row(
                 children: [
                   const Text(
@@ -2334,8 +2281,6 @@ class _DateTimeDraft {
 }
 
 /// DS-11c: date + time modal. Quick chips "Hari ini"/"Besok", free date via
-/// showDatePicker, free time via showTimePicker ("Jam bebas"), and a
-/// "Sepanjang hari" switch that clears the time. Pilih writes the draft back
 /// to the editor WITHOUT saving; Batal mutates nothing (NAV-11).
 class _DateTimeModal extends StatefulWidget {
   const _DateTimeModal({
@@ -2750,11 +2695,7 @@ Future<bool> _confirmDiscard(
   return discard ?? false;
 }
 
-/// image_picker seam borrowed from the legacy demo (maxWidth 1440, quality
-/// 82, 5 MB guard). Returns `(bytes, error)`:
-///  * `(null, null)` — user cancelled, nothing changes;
-///  * `(null, msg)`  — permission denied / unreadable / too big, friendly
-///    message, no crash (SC-22B acceptance: denied → stay here).
+/// image_picker seam borrowed from the legacy demo (maxWidth 1440, quality 82, 5 MB guard).
 Future<(Uint8List?, String?)> _pickPhotoBytes(ImageSource source) async {
   try {
     final file = await ImagePicker().pickImage(

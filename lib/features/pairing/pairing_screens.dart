@@ -21,12 +21,7 @@ const _pollInterval = Duration(seconds: 3);
 final enteredCodeProvider = StateProvider<String?>((ref) => null);
 
 /// DS-03 Pairing / SC-06..SC-08 (P0, guard U) — ONE screen with two tabs.
-///
-/// "Buat kode" and "Masukkan kode" are tabs in a vanilla track, not separate
-/// screens; the content swaps under the tab bar (pen DS-03). Outside the
 /// shell: no navbar and no pairing-code strip (NAV-10). `/pairing/invite`
-/// and `/pairing/join` remain valid as aliases that preselect a tab (the
-/// bootstrap guard uses them, NAV-01).
 class PairingScreen extends StatefulWidget {
   const PairingScreen({super.key, this.initialTab = 0});
 
@@ -50,7 +45,6 @@ class _PairingScreenState extends State<PairingScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Head per DS-03, minus the back arrow: leaving this root
-            // surface had nothing to pop to and only produced a dead tap.
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 DuodleTheme.pageMargin,
@@ -105,7 +99,6 @@ class _PairingScreenState extends State<PairingScreen> {
               ),
             ),
             // Both panes stay alive so the invite TTL keeps ticking while the
-            // user peeks at the other tab (SC-07 polling continues).
             Expanded(
               child: IndexedStack(
                 index: _tab,
@@ -113,7 +106,6 @@ class _PairingScreenState extends State<PairingScreen> {
               ),
             ),
             // Browse first, pair later: partner-only screens gate themselves,
-            // so looking around before the partner installs the app is safe.
             Padding(
               padding: const EdgeInsets.only(bottom: DuodleTheme.s),
               child: TextButton(
@@ -129,12 +121,6 @@ class _PairingScreenState extends State<PairingScreen> {
 }
 
 /// SC-07 pane "Buat kode" of [PairingScreen].
-///
-/// Resumes `sessionProvider.pendingInvite` when the bootstrap guard sent us
-/// here, otherwise creates one invite on init. The code is spaced `XX XX XX`
-/// in the system monospace face (§4.2), the TTL ticks every second, and the
-/// pane polls the couple while the invite is open. Expiry offers
-/// regeneration (registry: "expiry → regenerasi"); success hands the
 /// destination back to the guard (NAV-01).
 class CreateInviteScreen extends ConsumerStatefulWidget {
   const CreateInviteScreen({super.key});
@@ -277,7 +263,6 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
     final busy = _creating || _cancelling;
 
     // Pane of PairingScreen: the host owns head + tabs; only content lives
-    // here.
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         DuodleTheme.pageMargin,
@@ -370,8 +355,6 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
                   variant: DoodleButtonVariant.secondary,
                   icon: Icons.share_outlined,
                   // No share plugin in v0.3: the code is copied and the
-                  // snackbar explains the manual hand-off, so the button is
-                  // never dead.
                   onPressed: () => _copy(code, forShare: true),
                 ),
               ),
@@ -496,10 +479,6 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
 }
 
 /// SC-08 Masukkan kode (P0, guard U).
-///
-/// One uppercase 6-character field in the system monospace face, validated on
-/// submit against POST /pairing/preview. Every case of the SRS §6.2 / §7.7
-/// error model gets its own copy; an expired code is answered with a manual
 /// "ask the inviter for a new code" hint, never a dead button.
 class EnterCodeScreen extends ConsumerStatefulWidget {
   const EnterCodeScreen({super.key});
@@ -674,10 +653,7 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
 }
 
 /// SC-09 Konfirmasi pasangan (P0, guard U).
-///
-/// Shows only the inviter's display name (FR-03: minimal identity), states
-/// the consequence, and commits through `acceptPairing`. Success is claimed
-/// only after the backend confirms; the guard then picks the destination.
+/// Shows only the inviter's display name (FR-03: minimal identity), states the consequence, and commits through `acceptPairing`.
 class PairingConfirmScreen extends ConsumerStatefulWidget {
   const PairingConfirmScreen({required this.inviterName, super.key});
 
@@ -720,7 +696,6 @@ class _PairingConfirmScreenState extends ConsumerState<PairingConfirmScreen> {
         ? 'Pasanganmu'
         : widget.inviterName.trim();
     // The verified code lives in enteredCodeProvider; a cold start or a
-    // direct URL has none, so the accept CTA is omitted rather than faked.
     final code = ref.watch(enteredCodeProvider);
 
     return Scaffold(
@@ -853,9 +828,7 @@ String _clockLabel(DateTime time) =>
     '${time.hour.toString().padLeft(2, '0')}'
     '.${time.minute.toString().padLeft(2, '0')}';
 
-/// SRS §6.2 / §7.7 error model → distinct, non-judgmental copy. Expired and
-/// reused codes always point at a new code from the inviter, because only
-/// the inviter can create one.
+/// SRS §6.2 / §7.7 error model → distinct, non-judgmental copy.
 String _pairingMessage(PairingException e) => switch (e.code) {
       'INVALID_CODE' => 'Kode tidak dikenali. Periksa kembali ejaan kodenya.',
       'PAIRING_EXPIRED' => 'Kode pairing berumur 15 menit. Minta pasangan '

@@ -4,12 +4,12 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart' show Icons, Offset;
 
+import 'backend.dart';
 import 'models.dart';
 
 /// In-memory mock backend implementing the P0/P1 business rules.
-/// Real implementation (Supabase + Cloudflare Worker) follows SRS section 2;
 /// this seam is the repository abstraction required by NFR-10.
-class MockBackend {
+class MockBackend implements DuodleBackend {
   factory MockBackend() => _instance;
   MockBackend._internal();
   static final MockBackend _instance = MockBackend._internal();
@@ -30,22 +30,39 @@ class MockBackend {
   final Map<String, Doodle> _doodles = {};
 
   /// FR-29 / SC-17: per-account preference flags.
+  @override
   bool moodVisible = true;
+  @override
   bool notificationPreview = false;
+  @override
   bool vibration = true;
 
   /// SC-37: app lock is a LOCAL setting (never a server field).
+  @override
   bool appLockEnabled = false;
 
   int _seq = 0;
   String _nextId() => 'id-${++_seq}-${DateTime.now().microsecondsSinceEpoch}';
 
+  @override
   void updateProfile(UserProfile user) {
     if (_users.containsKey(user.id)) _users[user.id] = user;
   }
 
+  /// In-memory: state is already local, nothing to pull.
+  @override
+  Future<void> syncRoom() async {}
+
+  /// In-memory sessions are not persisted across starts.
+  @override
+  Future<UserProfile?> restoredUser() async => null;
+
+  @override
+  Future<void> logout() async {}
+
   // ── F01: auth ──────────────────────────────────────────────────────────────
 
+  @override
   Future<UserProfile> register({
     required String email,
     required String password,
@@ -69,6 +86,7 @@ class MockBackend {
     return user;
   }
 
+  @override
   Future<UserProfile> login({
     required String email,
     required String password,
@@ -82,12 +100,14 @@ class MockBackend {
     return _users.values.firstWhere((u) => u.email == normalized);
   }
 
+  @override
   Future<void> resetPassword(String email) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     // In the real backend this sends an email via Supabase Auth.
   }
 
   /// SC-35: change password requires the current one (reauth).
+  @override
   Future<void> changePassword({
     required String email,
     required String current,
@@ -115,6 +135,7 @@ class MockBackend {
   // ── F02: pairing ───────────────────────────────────────────────────────────
 
   /// FR-02: short-lived, single-use invite; digest stored instead of plaintext.
+  @override
   Future<InviteInfo> createInvite(UserProfile creator) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final existingCouple = _activeCoupleOf(creator.id);
@@ -147,6 +168,7 @@ class MockBackend {
   }
 
   /// SC-07 resume: the creator's still-valid invite, if any.
+  @override
   InviteInfo? pendingInviteOf(String userId) {
     for (final invite in _invites.values) {
       if (invite.creatorId != userId) continue;
@@ -158,6 +180,7 @@ class MockBackend {
   }
 
   /// FR-03: minimal inviter identity before accepting.
+  @override
   Future<InvitePreview> previewInvite(String code) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final invite = _invites[_normalize(code)];
@@ -193,6 +216,7 @@ class MockBackend {
   }
 
   /// FR-04: atomic pairing; exactly two members, one membership per user.
+  @override
   Future<Couple> acceptInvite({
     required UserProfile acceptor,
     required String code,
@@ -262,6 +286,7 @@ class MockBackend {
     return couple;
   }
 
+  @override
   void cancelInvite(String code, String creatorId) {
     final invite = _invites[_normalize(code)];
     if (invite != null && invite.creatorId == creatorId) {
@@ -280,11 +305,14 @@ class MockBackend {
 
   // ── F03: dashboard ─────────────────────────────────────────────────────────
 
+  @override
   Couple? coupleOf(String userId) => _activeCoupleOf(userId);
 
+  @override
   UserProfile? userOf(String userId) => _users[userId];
 
   /// FR-07: calendar-day counter, start day = day 0, same relationship timezone.
+  @override
   int daysTogether(Couple couple) {
     final start = couple.relationshipStartDate;
     if (start == null) return 0;
@@ -295,6 +323,7 @@ class MockBackend {
   }
 
   /// FR-08: moods of both members for today's local date.
+  @override
   List<MoodEntry> todaysMoods(Couple couple) {
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
@@ -320,6 +349,7 @@ class MockBackend {
   // ── F04: mood ──────────────────────────────────────────────────────────────
 
   /// BR-03: only the author may mutate; one mood per user per local date.
+  @override
   Future<MoodEntry> upsertMood({
     required UserProfile author,
     required Couple couple,
@@ -352,6 +382,7 @@ class MockBackend {
     return entry;
   }
 
+  @override
   Future<void> deleteMood({
     required UserProfile author,
     required Couple couple,
@@ -364,6 +395,7 @@ class MockBackend {
 
   // ── F05: letters ───────────────────────────────────────────────────────────
 
+  @override
   Future<Letter> sendLetter({
     required UserProfile sender,
     required Couple couple,
@@ -401,12 +433,14 @@ class MockBackend {
   }
 
   /// Returns letters of this couple, newest first, excluding deleted-by-sender.
+  @override
   List<Letter> lettersOf(Couple couple) {
     final list = _letters[couple.id] ?? const <Letter>[];
     final sorted = [...list]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return sorted;
   }
 
+  @override
   Letter? letterById(String letterId) {
     for (final list in _letters.values) {
       for (final l in list) {
@@ -417,6 +451,7 @@ class MockBackend {
   }
 
   /// BR-03: only the sender may delete; letters are never edited.
+  @override
   Future<void> deleteLetter({
     required UserProfile user,
     required String letterId,
@@ -427,6 +462,7 @@ class MockBackend {
     }
   }
 
+  @override
   void markRead(String letterId) {
     for (final list in _letters.values) {
       for (var i = 0; i < list.length; i++) {
@@ -448,9 +484,11 @@ class MockBackend {
 
   // ── F06: notification preferences ──────────────────────────────────────────
 
+  @override
   Set<NotificationCategory> preferencesOf(String userId) =>
       _prefs[userId] ?? {...NotificationCategory.values};
 
+  @override
   void setPreference(
     String userId,
     NotificationCategory category,
@@ -465,6 +503,7 @@ class MockBackend {
 
   // ── F08: memories ──────────────────────────────────────────────────────────
 
+  @override
   List<Memory> memoriesOf(Couple couple) {
     final list = _memories.values
         .where((m) => m.coupleId == couple.id)
@@ -473,9 +512,11 @@ class MockBackend {
     return list;
   }
 
+  @override
   Memory? memoryById(String id) => _memories[id];
 
   /// FR-26: 0–10 photos; a note-only memory must carry text or a title.
+  @override
   Future<Memory> addMemory({
     required UserProfile author,
     required Couple couple,
@@ -513,6 +554,7 @@ class MockBackend {
   }
 
   /// BR-03: only the author may edit or delete.
+  @override
   Future<Memory> updateMemory({
     required UserProfile user,
     required String memoryId,
@@ -552,6 +594,7 @@ class MockBackend {
     return updated;
   }
 
+  @override
   Future<void> deleteMemory({
     required UserProfile user,
     required String memoryId,
@@ -567,15 +610,18 @@ class MockBackend {
 
   // ── F09: calendar ──────────────────────────────────────────────────────────
 
+  @override
   List<CalendarEvent> eventsOf(Couple couple) {
     final list = _events.values.where((e) => e.coupleId == couple.id).toList()
       ..sort((a, b) => a.localDate.compareTo(b.localDate));
     return list;
   }
 
+  @override
   CalendarEvent? eventById(String id) => _events[id];
 
   /// FR-16: shared agenda CRUD; all-day uses a date, timed uses an instant.
+  @override
   Future<CalendarEvent> upsertEvent({
     required UserProfile author,
     required Couple couple,
@@ -627,6 +673,7 @@ class MockBackend {
     return event;
   }
 
+  @override
   Future<void> deleteEvent({required String eventId}) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     _events.remove(eventId);
@@ -634,12 +681,15 @@ class MockBackend {
 
   // ── F10: bucket list ───────────────────────────────────────────────────────
 
+  @override
   List<BucketItem> bucketItemsOf(Couple couple) =>
       _bucket.values.where((b) => b.coupleId == couple.id).toList();
 
+  @override
   BucketItem? bucketById(String id) => _bucket[id];
 
   /// FR-17: both members may add, complete, edit and delete.
+  @override
   Future<BucketItem> addBucketItem({
     required UserProfile author,
     required Couple couple,
@@ -659,6 +709,7 @@ class MockBackend {
     return item;
   }
 
+  @override
   Future<BucketItem> updateBucketItem({
     required String itemId,
     required int expectedVersion,
@@ -689,6 +740,7 @@ class MockBackend {
     return updated;
   }
 
+  @override
   Future<void> deleteBucketItem({required String itemId}) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     _bucket.remove(itemId);
@@ -698,6 +750,7 @@ class MockBackend {
 
   /// FR-27: private doodles are visible only to their author; the partner
   /// never sees them in a list, detail, push or widget.
+  @override
   List<Doodle> doodlesOf(Couple couple, String userId, {DoodleFilter? filter}) {
     final all = _doodles.values
         .where((d) =>
@@ -713,8 +766,10 @@ class MockBackend {
     return all;
   }
 
+  @override
   Doodle? doodleById(String id) => _doodles[id];
 
+  @override
   Future<Doodle> saveDoodle({
     required UserProfile author,
     required Couple couple,
@@ -738,6 +793,7 @@ class MockBackend {
     return doodle;
   }
 
+  @override
   Future<void> deleteDoodle({
     required UserProfile user,
     required String doodleId,
@@ -754,6 +810,7 @@ class MockBackend {
   // ── F07: unpair & deletion ─────────────────────────────────────────────────
 
   /// FR-05: unilateral unpair revokes access for both members.
+  @override
   Future<void> unpair(UserProfile user) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     final couple = _activeCoupleOf(user.id);
@@ -785,15 +842,13 @@ class MockBackend {
   }
 
   /// FR-06: idempotent deletion request; job runs in the background.
+  @override
   Future<String> requestAccountDeletion(UserProfile user) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     await unpair(user);
     return 'job-${_nextId()}';
   }
 }
-
-/// SC-28 gallery filters (Pribadi = own items, Terkirim = own shared sends).
-enum DoodleFilter { all, personal, sent }
 
 class _Invite {
   _Invite({
@@ -807,18 +862,6 @@ class _Invite {
   final DateTime expiresAt;
   bool revoked = false;
   bool consumed = false;
-}
-
-class InviteInfo {
-  const InviteInfo({required this.code, required this.expiresAt});
-  final String code;
-  final DateTime expiresAt;
-}
-
-class InvitePreview {
-  const InvitePreview({required this.inviterName, required this.expiresAt});
-  final String inviterName;
-  final DateTime expiresAt;
 }
 
 class AuthException implements Exception {

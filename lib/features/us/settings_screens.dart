@@ -11,10 +11,7 @@ import '../../shared/widgets/doodle_button.dart';
 import '../../shared/widgets/paper_card.dart';
 import '../../shared/widgets/stationery.dart';
 
-/// DS-08 Settings & Privacy / F06,F07 (P0): notification preferences per
-/// category, privacy options, unpair and account deletion. Destructive
-/// actions are separated and confirm with explicit consequences; the user
-/// is never blocked from leaving.
+/// DS-08 Settings & Privacy / F06,F07 (P0): notification preferences per category, privacy options, unpair and account deletion.
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 

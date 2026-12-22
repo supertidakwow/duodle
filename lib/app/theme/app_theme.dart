@@ -52,7 +52,6 @@ ThemeData buildAppTheme() {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.transparent,
       // Tab items must not carry a background: no pill indicator, transparent
-      // overlay so only icon + label change on selection.
       indicatorColor: Colors.transparent,
       overlayColor: WidgetStateProperty.all(Colors.transparent),
       iconTheme: WidgetStateProperty.resolveWith(
@@ -311,12 +310,12 @@ abstract final class DuodleTheme {
     height: 20 / 14,
   );
 
-  /// Caption · Gaegu Bold 13/20 — dates and metadata.
+  /// Caption · Gaegu Bold 14/21 — dates and metadata.
   static const TextStyle caption = TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.w700,
-    fontSize: 13,
-    height: 20 / 13,
+    fontSize: 14,
+    height: 21 / 14,
     color: muted,
   );
 
@@ -336,13 +335,13 @@ abstract final class DuodleTheme {
   );
   static const TextStyle listSubtitle = TextStyle(
     fontFamily: fontBody,
-    fontSize: 12,
+    fontSize: 13,
     color: muted,
   );
   static const TextStyle sectionLabel = TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.bold,
-    fontSize: 12,
+    fontSize: 13,
     letterSpacing: 1,
     color: muted,
   );

@@ -12,11 +12,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/partner_required.dart';
 import 'bucket_provider.dart';
 
-/// SC-26 / DS-12 "Bucket List": shared dream checklist owned by the Kita
-/// tab. Progress line + thin bar, checkbox rows (both members may toggle),
-/// per-row ⋮ menu (Ubah / Hapus) and a single-CTA empty state. The editor
-/// (SC-27) is a bottom sheet with one title field. No navbar — this route
-/// lives outside the shell.
+/// SC-26 / DS-12 "Bucket List": shared dream checklist owned by the Kita tab.
 class BucketListScreen extends ConsumerWidget {
   const BucketListScreen({super.key});
 
@@ -226,7 +222,6 @@ class _BucketRow extends ConsumerWidget {
 
     return Material(
       // DS-12: completed items read as vanilla paper with muted text —
-      // present, not struck out; the meta line carries "selesai <date>".
       color: item.done ? DuodleTheme.vanilla : DuodleTheme.surface,
       borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
       child: Container(
@@ -241,7 +236,6 @@ class _BucketRow extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Checkbox: 48 dp hit target, state by icon + fill, never color
-            // alone.
             SizedBox(
               width: DuodleTheme.minTouchTarget,
               height: DuodleTheme.minTouchTarget,

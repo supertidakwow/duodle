@@ -7,9 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/session/session_controller.dart';
 
-/// Couple card (DS-07 "Pair Card") with an optional uploadable background
-/// photo: two avatars, divider, "Bersama dari" date and a Ubah button.
-/// Background state lives in session (cleared on logout/unpair).
+/// Couple card (DS-07 "Pair Card") with an optional uploadable background photo: two avatars, divider, "Bersama dari" date and a…
 class UsCoverCard extends ConsumerStatefulWidget {
   const UsCoverCard({
     super.key,
@@ -307,7 +305,6 @@ class _TappableAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (onTap == null) return child;
     // The 72 dp disc plus the name/handle column already exceeds the 48 dp
-    // minimum; the InkWell keeps the whole block hit-testable.
     return Semantics(
       button: true,
       label: semanticLabel,

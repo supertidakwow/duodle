@@ -64,7 +64,7 @@ class StationeryLabel extends StatelessWidget {
     child: Text(
       text.toUpperCase(),
       style: const TextStyle(
-        fontSize: 11,
+        fontSize: 13,
         letterSpacing: 1.6,
         color: AppColors.inkMuted,
       ),

@@ -1,10 +1,4 @@
 /// F11 / SC-28–SC-30 — doodle canvas, gallery and detail (v0.3 P1).
-///
-/// IA per the navigation contract: the canvas is NOT a fifth tab. The center
-/// Coretan button pushes `/doodle?return=<branch>` over whichever branch is
-/// current, and canvas ↔ gallery always REPLACE each other while carrying the
-/// same return branch, so the two never stack twice (NAV-03). Both routes live
-/// outside the shell, so no navbar is ever shown over them.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -26,8 +20,6 @@ import 'doodles_provider.dart';
 // ── Shared internals ────────────────────────────────────────────────────────
 
 /// One drawn stroke: normalized points (0..1 on the drawing surface) plus the
-/// attributes used while drawing. Normalized geometry is what the domain model
-/// persists (`Doodle.lines`), so the same painter scales across viewports
 /// (FR-18) — a thumbnail and a full-screen sketch render proportionally.
 class SketchStroke {
   SketchStroke({
@@ -46,9 +38,6 @@ class SketchStroke {
 }
 
 /// CustomPainter for normalized strokes on a paper surface.
-///
-/// [band] draws the decorative vanilla strip from DS-13; thumbnails and the
-/// detail view pass `false` so saved work reads as plain paper (DS-14).
 class SketchPainter extends CustomPainter {
   const SketchPainter({
     required this.strokes,
@@ -150,12 +139,7 @@ String _canvasLocation(String? returnTo) =>
 // ── SC-29 · DS-13 — canvas ───────────────────────────────────────────────────
 
 /// Full-screen drawing surface opened by the center Coretan action.
-///
-/// * Close (X) on the left, `Coretan` title, gallery icon on the right.
-/// * Gallery and both commit actions REPLACE this route with `/doodles?return=…`
 ///   so canvas and gallery never stack twice (NAV-03).
-/// * Leaving with unsaved strokes asks Buang / Batal (dirty guard).
-/// * `Simpan` = private to the author, `Kirim` = shared (FR-27, no auto-share).
 class DoodleCanvasScreen extends ConsumerStatefulWidget {
   const DoodleCanvasScreen({super.key, this.returnTo});
 
@@ -230,7 +214,6 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
   }
 
   /// Eraser removes whole strokes it touches. The persisted model stores
-  /// geometry only, so paint-over erasing could not round-trip; this keeps
   /// every other stroke intact (FR-18 acceptance).
   void _eraseAt(Offset normalized, Size size) {
     final pixel = Offset(normalized.dx * size.width, normalized.dy * size.height);
@@ -350,7 +333,6 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
       _allowExit = true;
     });
     // Registry: "Simpan pribadi/kirim commit → replace SC-28" — land in the
-    // gallery, whose Back returns to the branch the canvas came from.
     context.pushReplacement(_galleryLocation(widget.returnTo));
   }
 
@@ -358,8 +340,6 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
     if (!await _confirmDiscard()) return;
     if (!mounted) return;
     // SC-31A is stretch and unimplemented in this build; the button is only
-    // rendered when featureFlagsProvider.sharedCanvas is on, so there is no
-    // dead CTA by default.
     context.push('/doodles/shared/start');
   }
 
@@ -539,7 +519,6 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
                     ],
                   ),
                   // Brushes: selection is a check ring + semantics, never
-                  // color alone.
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: DuodleTheme.pageMargin,
@@ -791,10 +770,6 @@ class _WidthButton extends StatelessWidget {
 // ── SC-28 · DS-14 — gallery ──────────────────────────────────────────────────
 
 /// Grid of saved coretan with Semua / Terkirim / Pribadi filters.
-///
-/// Visibility is enforced by `doodlesProvider` (FR-27): shared items of both
-/// members plus the author's own private items — the partner's private doodles
-/// are never listed here.
 class DoodleGalleryScreen extends ConsumerWidget {
   const DoodleGalleryScreen({super.key, this.returnTo});
 
@@ -876,7 +851,6 @@ class DoodleGalleryScreen extends ConsumerWidget {
                     ),
                   ),
                   // Pencil replaces this route with the canvas so the stack
-                  // never becomes gallery → canvas → gallery (NAV-03).
                   Tooltip(
                     message: 'Mulai menggambar',
                     child: FilledButton(
@@ -1165,8 +1139,6 @@ class _ModeBadge extends StatelessWidget {
 // ── SC-30 — detail ───────────────────────────────────────────────────────────
 
 /// One saved coretan with author, date and mode. Only the author gets the
-/// overflow menu with "Hapus coretan". A private id opened by the partner (or
-/// a deleted / foreign id) renders the generic unavailable state, which never
 /// confirms that the object exists (FR-27 / NAV-12).
 class DoodleDetailScreen extends ConsumerWidget {
   const DoodleDetailScreen({super.key, required this.doodleId});
@@ -1201,7 +1173,6 @@ class DoodleDetailScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final user = session.user;
     // The provider list is already authorization-filtered, so a miss here
-    // means "does not exist for you" without distinguishing why.
     final doodle = ref
         .watch(doodlesProvider)
         .where((d) => d.id == doodleId)

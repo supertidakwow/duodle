@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 /// Type scale from PRD-Design-Duodle (1).md section 4.2 / `01 Foundations`.
-/// Handwritten font only for short titles/accents — never body, input,
 /// error, pairing codes or security information.
 abstract final class AppTypography {
   static const String display = 'GochiHand';
@@ -71,12 +70,12 @@ abstract final class AppTypography {
     height: 20 / 14,
   );
 
-  /// Caption · Gaegu Bold 13/20 — dates and metadata.
+  /// Caption · Gaegu Bold 14/21 — dates and metadata.
   static TextStyle caption(BuildContext context) => TextStyle(
     fontFamily: body,
     fontWeight: FontWeight.w700,
-    fontSize: 13,
-    height: 20 / 13,
+    fontSize: 14,
+    height: 21 / 14,
     color: AppColors.inkMuted,
   );
 

@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/config/supabase_env.dart';
 
 import '../../app/theme/app_theme.dart';
 
@@ -22,60 +25,30 @@ class AuthGoogleMark extends StatelessWidget {
 class _AuthGoogleMarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final s = size.width / 18;
-    Color c(String hex) => Color(int.parse('FF$hex', radix: 16));
-    void blob(String hex, List<Offset> pts) {
-      final path = Path()..addPolygon(pts, true);
-      canvas.drawPath(path, Paint()..color = c(hex));
-    }
+    // Google "G": four-color ring (red top, yellow left, green bottom, blue
+    // right) with the blue crossbar and the opening above it.
+    final s = size.width;
+    final center = Offset(s / 2, s / 2);
+    final stroke = s * 0.20;
+    final radius = (s - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    const deg = 3.141592653589793 / 180;
 
-    // Blue arm
-    blob('4285F4', [
-      Offset(17 * s, 9.2 * s),
-      Offset(17 * s, 5.6 * s),
-      Offset(14.4 * s, 8.2 * s),
-      Offset(17 * s, 9.2 * s),
-    ]);
-    // Green arm
-    blob('34A853', [
-      Offset(14.4 * s, 8.2 * s),
-      Offset(14.4 * s, 8.4 * s),
-      Offset(17 * s, 5.6 * s),
-      Offset(14.5 * s, 3.5 * s),
-      Offset(9 * s, 9 * s),
-    ]);
-    // Yellow arm
-    blob('FBBC05', [
-      Offset(3.5 * s, 12.5 * s),
-      Offset(5.6 * s, 14.5 * s),
-      Offset(9 * s, 9 * s),
-      Offset(14.5 * s, 3.5 * s),
-      Offset(12.5 * s, 2.6 * s),
-    ]);
-    // Red arm
-    blob('EA4335', [
-      Offset(9 * s, 9 * s),
-      Offset(5.6 * s, 14.5 * s),
-      Offset(12.5 * s, 15.4 * s),
-      Offset(14.4 * s, 8.4 * s),
-    ]);
-    // Blue cap
-    canvas.drawCircle(
-      Offset(9 * s, 9 * s),
-      4.4 * s,
-      Paint()..color = c('4285F4'),
-    );
-    // White inner notch to suggest the G opening
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(9 * s, 9 * s), radius: 6.8 * s),
-      -0.55,
-      1.15,
-      false,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2 * s
-        ..strokeCap = StrokeCap.butt,
+    Paint paint(Color color) => Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+
+    // Canvas angles: 0 = 3 o'clock, clockwise. Gap sits at upper right.
+    canvas.drawArc(rect, 225 * deg, 90 * deg, false, paint(const Color(0xFFEA4335))); // red
+    canvas.drawArc(rect, 135 * deg, 90 * deg, false, paint(const Color(0xFFFBBC05))); // yellow
+    canvas.drawArc(rect, 45 * deg, 90 * deg, false, paint(const Color(0xFF34A853)));  // green
+    canvas.drawArc(rect, 0, 45 * deg, false, paint(const Color(0xFF4285F4)));         // blue
+
+    // Blue crossbar from the center to the right edge of the ring.
+    canvas.drawRect(
+      Rect.fromLTRB(center.dx, center.dy - stroke / 2, center.dx + radius + stroke / 2, center.dy + stroke / 2),
+      Paint()..color = const Color(0xFF4285F4),
     );
   }
 
@@ -83,9 +56,32 @@ class _AuthGoogleMarkPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// DS-02 OAuth section: "atau" divider, "Lanjut dengan" caption and the
-/// outlined Google pill. Google is not wired in v0.3, so tapping answers
-/// honestly instead of failing silently (PRD-Design §6.1 audit: no Apple).
+/// Starts Supabase Google OAuth. Without credentials (demo/tests) it
+/// answers honestly instead of failing silently.
+Future<void> startGoogleSignIn(BuildContext context) async {
+  if (!SupabaseEnv.configured) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Masuk dengan Google belum tersedia di build ini.'),
+      ),
+    );
+    return;
+  }
+  try {
+    await Supabase.instance.client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: 'com.subbar.duodle://login-callback',
+    );
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal membuka Google. Coba lagi.')),
+      );
+    }
+  }
+}
+
+/// DS-02 OAuth section: "atau" divider, "Lanjut dengan" caption and the outlined Google pill.
 class AuthOAuthSection extends StatelessWidget {
   const AuthOAuthSection({super.key, required this.busy});
 
@@ -125,17 +121,7 @@ class AuthOAuthSection extends StatelessWidget {
         ),
         const SizedBox(height: DuodleTheme.s),
         OutlinedButton(
-          onPressed: busy
-              ? null
-              : () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Masuk dengan Google belum tersedia di build ini.',
-                      ),
-                    ),
-                  );
-                },
+          onPressed: busy ? null : () => startGoogleSignIn(context),
           style: OutlinedButton.styleFrom(
             foregroundColor: DuodleTheme.primary,
             side: const BorderSide(color: DuodleTheme.primary),

@@ -6,6 +6,7 @@ import '../core/config/feature_flags.dart';
 import '../core/session/session_controller.dart';
 import 'theme/app_theme.dart';
 import '../features/auth/login_screen.dart';
+import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/doodle/doodle_screens.dart';
 import '../features/home/home_screen.dart';
@@ -24,8 +25,7 @@ import '../features/us/relationship_date_screen.dart';
 import '../features/us/us_screen.dart';
 
 /// SC-00 bootstrap: resolve session, membership and flags, then replace to
-/// the destination the guard picked (NAV-01). Never renders private content
-/// before the guard passes.
+/// SC-00 bootstrap: resolve session, membership and flags, then replace to the destination the guard picked (NAV-01).
 class BootstrapScreen extends ConsumerStatefulWidget {
   const BootstrapScreen({super.key});
 
@@ -94,13 +94,7 @@ String _bootstrapTarget(SessionState session) {
 }
 
 /// GoRouter per SRS §2 and the v0.3 navigation contract.
-///
-/// * `StatefulShellRoute.indexedStack` keeps the four tab roots alive with
 ///   their scroll position and selection (NAV-02).
-/// * Detail, editor, profile, settings, camera and canvas routes live
-///   OUTSIDE the shell so the navbar is never shown over them (NAV-10).
-/// * The session listenable re-runs the guard after login, pairing, unpair
-///   and logout; screens no longer hardcode those destinations (NAV-01/06).
 GoRouter buildRouter(Ref ref) {
   final refresh = ref.read(sessionRefreshProvider);
   return GoRouter(
@@ -125,8 +119,6 @@ GoRouter buildRouter(Ref ref) {
         return isPublic ? null : '/onboarding';
       }
       // Authenticated but unpaired: the room is browsable ("lihat-lihat
-      // dulu"); screens that need both people gate themselves with
-      // PartnerRequiredScreen. Pairing + account exits stay reachable.
       if (!session.isPaired) {
         return null;
       }
@@ -218,7 +210,6 @@ GoRouter buildRouter(Ref ref) {
                 builder: (context, state) => const MemoriesScreen(),
                 routes: [
                   // Kalender is a subview of Kenangan and keeps the navbar
-                  // (contract: "Navbar tampil di root dan Kalender").
                   GoRoute(
                     path: 'calendar',
                     builder: (context, state) => const CalendarScreen(),
@@ -246,7 +237,6 @@ GoRouter buildRouter(Ref ref) {
         ],
       ),
       // ── Room surfaces WITHOUT navbar (contract: detail, editor, profil,
-      //    settings, bucket list, kamera dan kanvas) ────────────────────────
       GoRoute(
         path: '/letters/new',
         builder: (context, state) =>

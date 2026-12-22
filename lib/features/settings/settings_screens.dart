@@ -15,17 +15,7 @@ import '../../shared/widgets/settings_card_tile.dart';
 import '../../shared/widgets/stationery.dart';
 
 /// SC-17 / DS-08 "Pengaturan & privasi" — the single owner of preferences
-/// (NAV-10). Notification categories are inline here (SC-18: "Tidak push
-/// route, feedback di SC-17"), privacy switches persist on the backend
-/// (not local setState), the danger zone carries unpair (SC-19) and account
-/// deletion (SC-20). No navbar; Back returns to the origin.
-///
-/// Gaps vs. the full spec, stated honestly:
-/// * SC-37 app-lock is preference-only — the native Android biometric gate
-///   is NOT wired (out of scope here); the row subtitle says so.
-/// * FR-29 asks that the "Pratinjau isi" toggle stay hidden until the
-///   opt-in policy ships; DS-08 draws it, so it is present, defaults OFF,
-///   and only ever stores a generic-preview preference.
+/// SC-17 / DS-08 "Pengaturan & privasi" — the single owner of preferences (NAV-10).
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -83,7 +73,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ? null
                     : (v) {
                         // Master gate: turning it off mutes every category;
-                        // turning it back on restores all of them.
                         for (final c in NotificationCategory.values) {
                           backend.setPreference(user.id, c, v);
                         }
@@ -174,7 +163,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onTap: () => context.push('/privacy-policy'),
             ),
             // SC-42: hidden entirely while the export policy is not ready —
-            // never a dead CTA (NAV-07).
             if (flags.dataExport)
               SettingsCardTile(
                 icon: Icons.download_outlined,
@@ -224,8 +212,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 }
 
 /// 48 dp hit target around the 44×26 pill (contract: touch targets ≥ 48).
-/// A null `onChanged` renders an inert, visually-off toggle — never a
-/// control that accepts taps and does nothing.
 Widget _touchToggle({required bool value, ValueChanged<bool>? onChanged}) {
   return ConstrainedBox(
     constraints: const BoxConstraints(
@@ -295,7 +281,6 @@ class _DangerZone extends ConsumerWidget {
   }
 
   /// SC-19: dialog mirrors `S · Unpair Confirm.webp` — "Batal" text button,
-  /// dark filled "Ya, akhiri". Commit clears the stack; the guard lands on
   /// /pairing (NAV-01), so we only `go('/')`.
   Future<void> _confirmUnpair(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
@@ -327,9 +312,7 @@ class _DangerZone extends ConsumerWidget {
     if (context.mounted) context.go('/');
   }
 
-  /// SC-20: reauth (FR-06) before deletion. The mock has no verify endpoint,
-  /// so the password is checked through `login`, which throws a generic
-  /// AuthException on a mismatch — no existence leak, no specific errors.
+  /// SC-20: reauth (FR-06) before deletion.
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final email = ref.read(sessionProvider).user?.email;
     if (email == null || !context.mounted) return;
@@ -421,9 +404,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   }
 }
 
-/// SC-41 "Penyimpanan foto": local cache size + clear. The number is an
-/// honest local simulation (bytes this session actually holds: memory photos
-/// and the couple-card cover). Server quota arrives with the real backend.
+/// SC-41 "Penyimpanan foto": local cache size + clear.
 class StorageScreen extends ConsumerStatefulWidget {
   const StorageScreen({super.key});
 

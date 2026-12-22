@@ -242,3 +242,20 @@ class BucketItem {
 
   bool get done => completedAt != null;
 }
+
+// ── Pairing / gallery helper types ──────────────────────────────────────────
+
+class InviteInfo {
+  const InviteInfo({required this.code, required this.expiresAt});
+  final String code;
+  final DateTime expiresAt;
+}
+
+class InvitePreview {
+  const InvitePreview({required this.inviterName, required this.expiresAt});
+  final String inviterName;
+  final DateTime expiresAt;
+}
+
+/// SC-28 gallery filters (Pribadi = own items, Terkirim = own shared sends).
+enum DoodleFilter { all, personal, sent }

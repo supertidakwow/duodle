@@ -10,14 +10,7 @@ import '../../shared/widgets/paper_card.dart';
 import '../../shared/widgets/settings_card_tile.dart';
 import '../../shared/widgets/stationery.dart';
 
-/// SC-35 / DS-17 "Profil": own identity only — avatar medallion, editable
-/// display name, read-only username/email, change-password flow and logout.
-///
-/// v0.3 audit (PRD-Design §6.1 "DS-17 Profil"): the duplicate app-lock
-/// toggle is gone (Settings owns it, NAV-10), there is no navbar (this route
-/// lives outside the shell), and the gear opens SC-17. Logout calls
-/// `context.go('/')` and lets the bootstrap guard land on login/onboarding
-/// (NAV-01) — the destination is never hardcoded here.
+/// SC-35 / DS-17 "Profil": own identity only — avatar, editable name, password and logout.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -129,7 +122,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final session = ref.watch(sessionProvider);
     final user = session.user;
     // FR-28: the handle is the account's username; fall back to the display
-    // name only for legacy mock accounts created without one.
     final handle =
         user?.username ?? (user?.displayName.toLowerCase() ?? 'kamu');
 
@@ -183,7 +175,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const StationeryLabel('Akun'),
 
               // Editable display name; save appears only while dirty and the
-              // dirty guard above protects every exit path.
               PaperCard(
                 padding: const EdgeInsets.symmetric(
                   horizontal: DuodleTheme.m,

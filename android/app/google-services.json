@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "639782084550",
+    "project_id": "duodle-4eacd",
+    "storage_bucket": "duodle-4eacd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:639782084550:android:d07efaadc042b0b6d61cc7",
+        "android_client_info": {
+          "package_name": "com.subbar.duodle"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9c5jxf2_YqTFoESPVgIc4uRmv-Bov2Fo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

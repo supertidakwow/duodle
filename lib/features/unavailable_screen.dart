@@ -7,9 +7,7 @@ import '../core/session/session_controller.dart';
 import '../shared/nav.dart';
 import '../shared/widgets/empty_state.dart';
 
-/// SC-34 (P0): generic "content not available" surface for 403/404, a
-/// removed object, or a route whose feature is flagged off. The message is
-/// deliberately generic — it never confirms whether an object exists.
+/// SC-34 (P0): generic "content not available" surface for 403/404, a removed object, or a route whose feature is flagged off.
 class UnavailableScreen extends ConsumerWidget {
   const UnavailableScreen({super.key});
 

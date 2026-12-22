@@ -13,11 +13,7 @@ import '../mood/mood_provider.dart';
 import '../mood/mood_sheet.dart' show showMoodSheet;
 
 /// DS-04 Home + S · Home Offline per duodle.pen (SC-10).
-///
-/// Greeting with couple avatar dots → Kita, the day counter as visual focus,
 /// today's moods (own editable, partner read-only) and one letters shortcut.
-/// Flagged surfaces (places, home widget) are not rendered at all, and every
-/// control navigates or mutates — no dead buttons, no judgment copy.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -28,7 +24,6 @@ class HomeScreen extends ConsumerWidget {
     final couple = session.couple;
 
     // Browsing before pairing: the room shell is open, but partner-owned
-    // content needs the active couple (NAV-01).
     if (user == null || couple == null || !session.isPaired) {
       return Scaffold(
         backgroundColor: DuodleTheme.background,
@@ -197,7 +192,6 @@ class HomeScreen extends ConsumerWidget {
                   ? null
                   : Text(
                       // Offline: cached values stay visible but are labelled
-                      // honestly (S · Home Offline).
                       '${offline ? 'Disimpan' : 'Diperbarui'} '
                       '${timeLabel(myMood!.updatedAt!)}',
                       style: DuodleTheme.listSubtitle,
@@ -216,7 +210,6 @@ class HomeScreen extends ConsumerWidget {
                       tint: DuodleTheme.vanilla,
                       emptyLabel: 'Belum dipilih',
                       // DS-04: a saved own mood reads "Hanya kamu" — never
-                      // "dibagikan" before the sheet commits (SC-11).
                       status: myMood == null ? null : 'Hanya kamu',
                       onTap: () => showMoodSheet(context),
                     ),

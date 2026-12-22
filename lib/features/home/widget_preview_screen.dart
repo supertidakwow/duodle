@@ -70,7 +70,7 @@ class _WidgetPreviewState extends State<WidgetPreviewScreen> {
               'Pratinjau · data contoh',
               style: TextStyle(
                 color: selected == 2 ? blush : muted,
-                fontSize: 12,
+                fontSize: 13,
               ),
             ),
           ],

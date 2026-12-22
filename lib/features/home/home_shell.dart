@@ -7,16 +7,7 @@ import '../../core/session/session_controller.dart';
 import '../letters/letters_provider.dart';
 
 /// NAV-02: four persistent tab branches (Beranda · Kenangan · Surat · Kita)
-/// plus the center "Coretan" ACTION. Coretan is not a fifth branch — it
-/// pushes the canvas over whichever branch is current, carrying that branch
 /// as the typed return target (NAV-03).
-///
-/// Bottom bar per PRD-Design §5: capsule `#FFFCF6` with decorative outline,
-/// 24 dp icons, Gaegu labels 14–16, selected `#A34E37`, inactive `#6F5B50`,
-/// center terracotta disc with a white pencil, horizontal margin 16–20,
-/// height 72–80 + safe area, pill radius 36–40, hit targets ≥ 48 dp,
-/// no heavy shadow and no gradient. Labels reflow at large text scale —
-/// they are never compressed with a FittedBox.
 class HomeShell extends ConsumerWidget {
   const HomeShell({
     super.key,
@@ -44,13 +35,11 @@ class HomeShell extends ConsumerWidget {
 
   void _selectTab(BuildContext context, int index) {
     // "Tab root memelihara scroll/selection; memilih tab tidak menumpuk
-    // route." Re-tapping the active tab resets that branch to its root.
     shell.goBranch(index, initialLocation: index == shell.currentIndex);
   }
 
   void _openCoretan(BuildContext context) {
     // RootNavigator push over the shell, with the current branch recorded so
-    // the canvas returns there (NAV-02/NAV-03).
     context.push('/doodle?return=${Uri.encodeComponent(location)}');
   }
 

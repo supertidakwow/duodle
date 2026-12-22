@@ -5,8 +5,6 @@ import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_spacing.dart';
 
 /// PRD-Design component library: SyncStatus.
-/// Offline / pending / syncing / sent / failed — text AND icon,
-/// never color alone (DG-06).
 enum SyncState { offline, pending, syncing, sent, failed }
 
 class SyncStatus extends StatelessWidget {

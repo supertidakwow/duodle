@@ -22,8 +22,6 @@ class OnboardingScreen extends StatelessWidget {
             ),
             child: ConstrainedBox(
               // IntrinsicHeight gives the Column a bounded height so the
-              // Spacers can flex within the viewport when content is short,
-              // while the scroll view still grows when text scales up.
               constraints: BoxConstraints(minHeight: box.maxHeight),
               child: IntrinsicHeight(
                 child: Column(

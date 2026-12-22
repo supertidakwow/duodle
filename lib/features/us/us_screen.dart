@@ -11,16 +11,7 @@ import '../../shared/widgets/settings_card_tile.dart';
 import 'bucket_provider.dart';
 import 'us_cover_card.dart';
 
-/// SC-15 / DS-07 "Kita" per duodle.pen: page title, couple card (two avatars,
-/// cover photo, "Mulai bersama" date + Ubah) and the RUANG BERSAMA rows.
-///
-/// v0.3 audit (PRD-Design §6.1 "DS-07 Us"): pairing code removed after the
-/// room is active, duplicate notification/preview toggles removed — Settings
-/// owns preferences (NAV-10) — and each destination has exactly one entry
-/// path: the date lives in the cover card's Ubah pill, the partner detail is
-/// reached from the partner avatar *and* the Pasangan row.
-///
-/// Bottom nav comes from HomeShell; this screen never adds its own.
+/// SC-15 / DS-07 "Kita" per duodle.pen: couple card and the RUANG BERSAMA rows.
 class UsScreen extends ConsumerWidget {
   const UsScreen({super.key});
 
@@ -32,7 +23,6 @@ class UsScreen extends ConsumerWidget {
 
     if (user == null || couple == null || !session.isPaired) {
       // The guard sends unpaired sessions to /pairing; this is the defensive
-      // render for a stale tab (no dead CTAs, no private content).
       return Scaffold(
         backgroundColor: DuodleTheme.background,
         body: EmptyState(
@@ -78,7 +68,6 @@ class UsScreen extends ConsumerWidget {
               const SizedBox(height: DuodleTheme.l),
 
               // Couple card: avatars → Profil / detail pasangan; the only
-              // entry path to SC-16 is the Ubah pill inside the card.
               UsCoverCard(
                 name: user.displayName,
                 handle: myHandle,

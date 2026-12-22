@@ -10,10 +10,7 @@ import '../../shared/widgets/doodle_button.dart';
 import '../../shared/widgets/paper_card.dart';
 
 /// SC-16 / "Ubah tanggal hubungan": a focused date picker with a live
-/// preview of the "bersama sejak" counter. Saving runs
-/// `setRelationshipStart` and pops back to the origin (SRS: sukses/batal →
-/// asal). Back or Batal never commits. When the change moves the counter the
-/// user confirms the recalculation first.
+/// Saving runs `setRelationshipStart` and pops back to the origin (SRS: sukses/batal → asal).
 class RelationshipDateScreen extends ConsumerStatefulWidget {
   const RelationshipDateScreen({super.key});
 

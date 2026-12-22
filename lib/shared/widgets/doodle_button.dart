@@ -4,8 +4,6 @@ import '../../app/theme/app_motion.dart';
 import '../../app/theme/app_spacing.dart';
 
 /// PRD-Design component library: DoodleButton.
-/// Variants: primary (terracotta), secondary (outline), text, destructive.
-/// States: enabled/pressed/disabled/loading. Press animation 80-120 ms.
 enum DoodleButtonVariant { primary, secondary, text, destructive }
 
 class DoodleButton extends StatefulWidget {

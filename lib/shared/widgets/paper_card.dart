@@ -4,8 +4,6 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 
 /// PRD-Design component library: PaperCard.
-/// Variants: plain, note, photo. Decoration is optional and must never
-/// sit behind long body text (DG-01, section 3).
 class PaperCard extends StatelessWidget {
   const PaperCard({
     super.key,

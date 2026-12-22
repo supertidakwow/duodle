@@ -10,9 +10,7 @@ import '../../shared/widgets/settings_card_tile.dart';
 import '../../shared/widgets/stationery.dart';
 
 /// SC-36 / "Profil pasangan" (FR-28): a deliberately minimal, read-only
-/// surface. The partner is represented by name, avatar and connection
-/// status only — never their email, password or account settings. No
-/// actions, no navbar; Back returns to SC-15.
+/// The partner is represented by name, avatar and connection status only — never their email, password or account settings.
 class PartnerScreen extends ConsumerWidget {
   const PartnerScreen({super.key});
 
@@ -24,8 +22,6 @@ class PartnerScreen extends ConsumerWidget {
     final since = couple?.relationshipStartDate;
 
     // FR-28: only the minimal fields exist for the partner. The handle is
-    // derived from their display name because their account record is not
-    // exposed to us; their email/username are never fetched or shown.
     final handleBase = partnerName
         .trim()
         .toLowerCase()
