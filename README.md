@@ -4,7 +4,9 @@ Flutter memakai Supabase untuk akun dan pairing, Firebase untuk notifikasi, Komp
 
 ## Menjalankan Android
 
-Letakkan repo `duodle`, `kompak-engine`, dan `krippgc` berdampingan. Siapkan Flutter, Android SDK dan NDK, Rust stable, serta cargo-ndk sesuai [panduan engine](docs/media-engines.md).
+Binding Dart kedua engine tersedia di `packages/`. Jika kedua file `.so` sudah tersedia di `android/app/src/main/jniLibs/<ABI>/`, lewati langkah `dart run tool/build_engines.dart android`.
+
+Untuk mengompilasi ulang Rust, letakkan repo `duodle`, `kompak-engine`, dan `krippgc` berdampingan. Siapkan Flutter, Android SDK dan NDK, Rust stable, serta cargo-ndk sesuai [panduan engine](docs/media-engines.md).
 
 Salin `.env.example.json` menjadi `.env.json` dan isi `SUPABASE_URL` serta `SUPABASE_PUBLISHABLE_KEY` dari proyek Supabase. Gunakan **publishable key** atau anon key. Jangan masukkan service role, kata sandi database atau private key ke aplikasi. Nilai Dart define bisa dibaca dari hasil build. File lokal diabaikan Git.
 

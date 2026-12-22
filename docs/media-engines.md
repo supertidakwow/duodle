@@ -43,7 +43,13 @@ sequenceDiagram
     R-->>UI: File lokal setelah autentikasi
 ```
 
-## Siapkan tiga repo
+## Android dengan file .so yang sudah dikompilasi
+
+Dari folder Duodle, jalankan `flutter pub get` lalu `flutter run -t lib/engine_demo.dart`. Flutter membaca paket Dart di `packages/kompak_flutter` dan `packages/krippgc_flutter`. Pastikan `android/app/src/main/jniLibs/<ABI>/` berisi `libkompak_flutter.so` dan `libkrippgc_flutter.so` untuk ABI perangkat.
+
+Binding FRB 2.12.0 diambil dari `kompak-engine` (0b5e788) dan `krippgc` (6fa2c78). Jika API Rust berubah, regenerasi binding di repo engine terkait, salin kembali `bindings/flutter/lib/` dan `bindings/flutter/pubspec.yaml` ke paket yang sesuai di `packages/`, lalu bangun ulang library native dari revisi yang sama.
+
+## Siapkan tiga repo untuk build Rust dan tes desktop
 
 ```text
 workspace/
