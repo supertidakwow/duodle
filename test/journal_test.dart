@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:duodle/app/duodle_app.dart';
-import 'package:duodle/core/data/mock_backend.dart';
+import 'support/mock_backend.dart';
 import 'package:duodle/core/session/session_controller.dart';
 import 'package:duodle/features/mood/mood_sheet.dart';
 

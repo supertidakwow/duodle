@@ -882,7 +882,9 @@ class DoodleGalleryScreen extends ConsumerWidget {
               ),
               child: Material(
                 color: Colors.transparent,
-                child: Row(
+                child: Wrap(
+                  spacing: DuodleTheme.xs,
+                  runSpacing: DuodleTheme.xs,
                   children: [
                     _FilterPill(
                       label: 'Semua',
@@ -892,7 +894,6 @@ class DoodleGalleryScreen extends ConsumerWidget {
                           .read(galleryFilterProvider.notifier)
                           .state = GalleryFilter.all,
                     ),
-                    const SizedBox(width: DuodleTheme.xs),
                     _FilterPill(
                       label: 'Terkirim',
                       icon: Icons.check_circle_outline,
@@ -901,7 +902,6 @@ class DoodleGalleryScreen extends ConsumerWidget {
                           .read(galleryFilterProvider.notifier)
                           .state = GalleryFilter.sent,
                     ),
-                    const SizedBox(width: DuodleTheme.xs),
                     _FilterPill(
                       label: 'Pribadi',
                       icon: Icons.lock_outline,
@@ -991,6 +991,7 @@ class _FilterPill extends StatelessWidget {
         child: SizedBox(
           height: DuodleTheme.minTouchTarget,
           child: Center(
+            widthFactor: 1,
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: DuodleTheme.m,

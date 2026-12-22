@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
-import '../../core/data/mock_backend.dart';
+import '../../core/data/errors.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/paper_card.dart';
@@ -275,7 +275,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 }
 
 /// SC-35 reauth password change: current + new + confirm. Errors stay
-/// generic (FR-01 discipline) — the mock never leaks more than "wrong".
+/// generic (FR-01 discipline).
 class _ChangePasswordSheet extends ConsumerStatefulWidget {
   const _ChangePasswordSheet({required this.email});
   final String email;

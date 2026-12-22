@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/app_theme.dart';
-import '../../core/data/mock_backend.dart';
+import '../../core/data/errors.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/format.dart';

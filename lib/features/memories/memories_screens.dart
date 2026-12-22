@@ -11,7 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/app_theme.dart';
-import '../../core/data/mock_backend.dart';
+import '../../core/data/errors.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/format.dart';
@@ -47,10 +47,7 @@ class MemoriesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final memories = ref.watch(memoriesProvider);
-    final photoCount = memories.fold<int>(
-      0,
-      (sum, m) => sum + m.photos.length,
-    );
+    final photoCount = memories.fold<int>(0, (sum, m) => sum + m.photos.length);
     final noteCount = memories.where((m) => m.photos.isEmpty).length;
 
     return Scaffold(
@@ -89,6 +86,15 @@ class MemoriesScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Text(
+                ref.read(backendProvider).memoryReadFailed
+                    ? 'Sebagian kenangan tidak bisa dibuka. Periksa kunci dan penyimpanan perangkat.'
+                    : 'Kenangan terenkripsi di perangkat ini. Belum dibagikan ke pasangan.',
+                style: DuodleTheme.caption,
+              ),
+            ),
             // §6.1 DS-09: exactly two options. Kalender is a nested branch
             _SegmentedFilter(
               options: const ['Timeline', 'Kalender'],
@@ -108,8 +114,7 @@ class MemoriesScreen extends ConsumerWidget {
                         padding: EdgeInsets.zero,
                         children: [
                           SizedBox(
-                            height:
-                                MediaQuery.sizeOf(context).height * 0.55,
+                            height: MediaQuery.sizeOf(context).height * 0.55,
                             child: EmptyState(
                               title: 'Belum ada kenangan',
                               message:
@@ -136,8 +141,7 @@ class MemoriesScreen extends ConsumerWidget {
                           final memory = memories[i];
                           return _MemoryTimelineCard(
                             memory: memory,
-                            onTap: () =>
-                                context.push('/memories/${memory.id}'),
+                            onTap: () => context.push('/memories/${memory.id}'),
                           );
                         },
                       ),
@@ -329,9 +333,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     bool isAnniversary(DateTime d) =>
         relationshipStart != null &&
         d.day == relationshipStart.day &&
-        !DateTime(d.year, d.month).isBefore(
-          DateTime(relationshipStart.year, relationshipStart.month),
-        );
+        !DateTime(
+          d.year,
+          d.month,
+        ).isBefore(DateTime(relationshipStart.year, relationshipStart.month));
 
     final dayEvents = events
         .where((e) => _sameDay(e.localDate, _selected))
@@ -339,8 +344,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final dayPhotos = memories
         .where((m) => m.photos.isNotEmpty && _sameDay(m.memoryDate, _selected))
         .toList();
-    final anniversaryMonths = isAnniversary(_selected) &&
-            relationshipStart != null
+    final anniversaryMonths =
+        isAnniversary(_selected) && relationshipStart != null
         ? (_selected.year - relationshipStart.year) * 12 +
               (_selected.month - relationshipStart.month)
         : null;
@@ -485,9 +490,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     const SizedBox(height: DuodleTheme.m),
                     if (anniversaryMonths != null)
                       Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: DuodleTheme.m,
-                        ),
+                        padding: const EdgeInsets.only(bottom: DuodleTheme.m),
                         child: Container(
                           padding: const EdgeInsets.all(DuodleTheme.l),
                           decoration: BoxDecoration(
@@ -590,8 +593,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: DuodleTheme.m),
                         child: PaperCard(
-                          onTap: () =>
-                              context.push('/memories/${memory.id}'),
+                          onTap: () => context.push('/memories/${memory.id}'),
                           semanticLabel: 'Lihat kenangan',
                           child: Row(
                             children: [
@@ -618,10 +620,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                           : (memory.caption ?? 'Kenangan'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style:
-                                          DuodleTheme.listTitle.copyWith(
-                                            fontSize: 15,
-                                          ),
+                                      style: DuodleTheme.listTitle.copyWith(
+                                        fontSize: 15,
+                                      ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
@@ -701,9 +702,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   '${day.day}',
                   style: DuodleTheme.title.copyWith(
                     fontSize: 16,
-                    color: selected
-                        ? DuodleTheme.onPrimary
-                        : DuodleTheme.ink,
+                    color: selected ? DuodleTheme.onPrimary : DuodleTheme.ink,
                   ),
                 ),
               ),
@@ -764,10 +763,7 @@ class _MemorySourceSheetRouteState
       setState(() => _message = 'Maksimal 10 foto per kenangan.');
       return;
     }
-    ref.read(pendingMemoryPhotosProvider.notifier).state = [
-      ...current,
-      bytes,
-    ];
+    ref.read(pendingMemoryPhotosProvider.notifier).state = [...current, bytes];
     if (mounted) context.pushReplacement('/memories/new');
   }
 
@@ -785,9 +781,7 @@ class _MemorySourceSheetRouteState
           Positioned.fill(
             child: GestureDetector(
               onTap: () => popOrGo(context, '/memories'),
-              child: ColoredBox(
-                color: DuodleTheme.ink.withValues(alpha: 0.35),
-              ),
+              child: ColoredBox(color: DuodleTheme.ink.withValues(alpha: 0.35)),
             ),
           ),
           Align(
@@ -857,8 +851,7 @@ class _MemorySourceSheetRouteState
                     _SourceOption(
                       icon: Icons.photo_camera_outlined,
                       title: 'Kamera',
-                      subtitle:
-                          'Ambil foto sekarang, langsung masuk kenangan.',
+                      subtitle: 'Ambil foto sekarang, langsung masuk kenangan.',
                       selected: true,
                       onTap: _busy ? null : () => _pick(ImageSource.camera),
                     ),
@@ -978,9 +971,7 @@ class _SourceOption extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: 20,
-                  color: selected
-                      ? DuodleTheme.onPrimary
-                      : DuodleTheme.primary,
+                  color: selected ? DuodleTheme.onPrimary : DuodleTheme.primary,
                 ),
               ),
               const SizedBox(width: DuodleTheme.m),
@@ -1128,8 +1119,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
     // FR-26 client mirror of the backend rule: note-only needs text/title.
     if (_photos.isEmpty && title.isEmpty && story.isEmpty) {
       setState(
-        () => _error =
-            'Kenangan tanpa foto perlu berisi catatan atau judul.',
+        () => _error = 'Kenangan tanpa foto perlu berisi catatan atau judul.',
       );
       return;
     }
@@ -1183,7 +1173,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'Kenangan belum tersimpan. Cek koneksi lalu coba lagi.';
+        _error = 'Gagal menyimpan kenangan terenkripsi. Periksa format foto, ruang penyimpanan, dan library Rust.';
       });
     }
   }
@@ -1244,24 +1234,20 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
               DuodleTheme.pageMargin,
               DuodleTheme.m,
             ),
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton(
-                  onPressed: _saving
-                      ? null
-                      : () => Navigator.of(context).pop(),
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   child: const Text('Batal'),
                 ),
-                const Spacer(),
                 FilledButton(
                   onPressed: (_saving || _picking) ? null : _save,
                   style: FilledButton.styleFrom(
                     backgroundColor: DuodleTheme.primary,
                     foregroundColor: DuodleTheme.onPrimary,
-                    minimumSize: const Size(
-                      0,
-                      DuodleTheme.minTouchTarget,
-                    ),
+                    minimumSize: const Size(0, DuodleTheme.minTouchTarget),
                   ),
                   child: _saving
                       ? const SizedBox(
@@ -1304,9 +1290,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                   height: 160,
                   decoration: BoxDecoration(
                     color: DuodleTheme.vanilla,
-                    borderRadius: BorderRadius.circular(
-                      DuodleTheme.cardRadius,
-                    ),
+                    borderRadius: BorderRadius.circular(DuodleTheme.cardRadius),
                     border: Border.all(color: DuodleTheme.line),
                   ),
                   child: Column(
@@ -1489,10 +1473,12 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                   child: Row(
                     children: [
                       const Text('Tanggal', style: DuodleTheme.body),
-                      const Spacer(),
-                      Text(
-                        dateLabel(_date),
-                        style: DuodleTheme.listTitle.copyWith(fontSize: 14),
+                      Expanded(
+                        child: Text(
+                          dateLabel(_date),
+                          textAlign: TextAlign.end,
+                          style: DuodleTheme.listTitle.copyWith(fontSize: 14),
+                        ),
                       ),
                       const Icon(
                         Icons.calendar_today_outlined,
@@ -1565,7 +1551,7 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
       context,
       title: 'Hapus kenangan?',
       message:
-          'Kenangan ini hilang dari ruang kalian dan tidak bisa '
+          'Kenangan ini hilang dari perangkat ini dan tidak bisa '
           'dikembalikan.',
       confirmLabel: 'Hapus kenangan',
       variant: ConfirmationVariant.destructive,
@@ -1575,9 +1561,17 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
       await ref.read(memoriesProvider.notifier).delete(widget.memoryId);
     } on ForbiddenException catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Kenangan belum bisa dihapus dari perangkat."),
+          ),
+        );
+      }
       return;
     }
     if (context.mounted) popOrGo(context, '/memories');
@@ -1633,9 +1627,8 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
                 switch (action) {
                   case 'edit':
                     // SC-23E: stash the id, reuse the editor via /memories/new.
-                    ref
-                        .read(pendingMemoryEditProvider.notifier)
-                        .state = memory.id;
+                    ref.read(pendingMemoryEditProvider.notifier).state =
+                        memory.id;
                     context.push('/memories/new');
                   case 'delete':
                     _delete(context, ref);
@@ -1690,8 +1683,8 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
                     separatorBuilder: (_, _) =>
                         const SizedBox(width: DuodleTheme.s),
                     itemBuilder: (context, i) {
-                      final current = _pager.hasClients &&
-                          (_pager.page ?? 0).round() == i;
+                      final current =
+                          _pager.hasClients && (_pager.page ?? 0).round() == i;
                       return Semantics(
                         button: true,
                         label: 'Lihat foto ${i + 1}',
@@ -1747,9 +1740,7 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
                   height: 32,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: isAuthor
-                        ? DuodleTheme.peach
-                        : DuodleTheme.olive,
+                    color: isAuthor ? DuodleTheme.peach : DuodleTheme.olive,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
@@ -1772,10 +1763,7 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
               const SizedBox(height: DuodleTheme.m),
               Text(
                 title,
-                style: DuodleTheme.script.copyWith(
-                  fontSize: 30,
-                  height: 1.15,
-                ),
+                style: DuodleTheme.script.copyWith(fontSize: 30, height: 1.15),
               ),
             ],
             if (story.isNotEmpty) ...[
@@ -1930,7 +1918,9 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
         note: _note.text.trim().isEmpty ? null : _note.text.trim(),
         startTime: _allDay ? null : _time,
         // Simple per-user reminder: same day 09.00 (FR-31: reminder per-user).
-        reminderAt: _remind ? DateTime(_date.year, _date.month, _date.day, 9) : null,
+        reminderAt: _remind
+            ? DateTime(_date.year, _date.month, _date.day, 9)
+            : null,
         eventId: widget.eventId,
         expectedVersion: _version,
       );
@@ -1947,7 +1937,8 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
       setState(() {
         _saving = false;
         if (fresh != null) _version = fresh.version;
-        _error = '${e.message} Isi formulirmu dipertahankan — coba simpan '
+        _error =
+            '${e.message} Isi formulirmu dipertahankan — coba simpan '
             'lagi.';
       });
     } on ValidationException catch (e) {
@@ -2051,9 +2042,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
             child: Row(
               children: [
                 TextButton(
-                  onPressed: _saving
-                      ? null
-                      : () => Navigator.of(context).pop(),
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   child: const Text('Batal'),
                 ),
                 const SizedBox(width: DuodleTheme.s),
@@ -2063,10 +2052,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                     style: FilledButton.styleFrom(
                       backgroundColor: DuodleTheme.primary,
                       foregroundColor: DuodleTheme.onPrimary,
-                      minimumSize: const Size(
-                        0,
-                        DuodleTheme.minTouchTarget,
-                      ),
+                      minimumSize: const Size(0, DuodleTheme.minTouchTarget),
                     ),
                     child: _saving
                         ? const SizedBox(
@@ -2114,7 +2100,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Catatan (opsional)',
                   counterText: '',
-                  hintText: 'Raka sudah pesan tiket',
+                  hintText: 'Tiket sudah dipesan',
                 ),
               ),
               const SizedBox(height: DuodleTheme.l),
@@ -2148,9 +2134,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                       Expanded(
                         child: Text(
                           dateTimeLabel,
-                          style: DuodleTheme.listTitle.copyWith(
-                            fontSize: 15,
-                          ),
+                          style: DuodleTheme.listTitle.copyWith(fontSize: 15),
                         ),
                       ),
                       const Icon(
@@ -2166,10 +2150,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
               // FR-31 / §6.1 DS-11b: label renamed “Pribadi” → “Pengulangan”,
               Row(
                 children: [
-                  const Text(
-                    'Pengulangan',
-                    style: DuodleTheme.sectionLabel,
-                  ),
+                  const Text('Pengulangan', style: DuodleTheme.sectionLabel),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -2181,9 +2162,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                       borderRadius: BorderRadius.circular(
                         DuodleTheme.chipRadius,
                       ),
-                      border: Border.all(
-                        color: DuodleTheme.outlineDecorative,
-                      ),
+                      border: Border.all(color: DuodleTheme.outlineDecorative),
                     ),
                     child: const Text(
                       'Sekali saja',
@@ -2203,9 +2182,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                 ),
                 decoration: BoxDecoration(
                   color: DuodleTheme.surface,
-                  borderRadius: BorderRadius.circular(
-                    DuodleTheme.inputRadius,
-                  ),
+                  borderRadius: BorderRadius.circular(DuodleTheme.inputRadius),
                   border: Border.all(color: DuodleTheme.outlineDecorative),
                 ),
                 child: Row(
@@ -2256,10 +2233,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                     onPressed: _saving ? null : _delete,
                     style: TextButton.styleFrom(
                       foregroundColor: DuodleTheme.error,
-                      minimumSize: const Size(
-                        0,
-                        DuodleTheme.minTouchTarget,
-                      ),
+                      minimumSize: const Size(0, DuodleTheme.minTouchTarget),
                     ),
                     child: const Text('Hapus agenda'),
                   ),
@@ -2384,7 +2358,8 @@ class _DateTimeModalState extends State<_DateTimeModal> {
                 ),
                 _QuickChip(
                   label: 'Pilih tanggal',
-                  selected: !_sameDay(_date, _today) &&
+                  selected:
+                      !_sameDay(_date, _today) &&
                       !_sameDay(_date, _today.add(const Duration(days: 1))),
                   onTap: _pickDate,
                 ),
@@ -2436,26 +2411,20 @@ class _DateTimeModalState extends State<_DateTimeModal> {
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(
-                      0,
-                      DuodleTheme.minTouchTarget,
-                    ),
+                    minimumSize: const Size(0, DuodleTheme.minTouchTarget),
                   ),
                   child: const Text('Batal'),
                 ),
                 const SizedBox(width: DuodleTheme.s),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pop(_DateTimeDraft(date: _date, time: _time)),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop(_DateTimeDraft(date: _date, time: _time)),
                     style: FilledButton.styleFrom(
                       backgroundColor: DuodleTheme.primary,
                       foregroundColor: DuodleTheme.onPrimary,
-                      minimumSize: const Size(
-                        0,
-                        DuodleTheme.minTouchTarget,
-                      ),
+                      minimumSize: const Size(0, DuodleTheme.minTouchTarget),
                     ),
                     child: const Text('Pilih'),
                   ),
@@ -2652,9 +2621,7 @@ class _QuickChip extends StatelessWidget {
                 label,
                 style: DuodleTheme.listTitle.copyWith(
                   fontSize: 14,
-                  color: selected
-                      ? DuodleTheme.onPrimary
-                      : DuodleTheme.ink,
+                  color: selected ? DuodleTheme.onPrimary : DuodleTheme.ink,
                 ),
               ),
             ],
@@ -2695,14 +2662,12 @@ Future<bool> _confirmDiscard(
   return discard ?? false;
 }
 
-/// image_picker seam borrowed from the legacy demo (maxWidth 1440, quality 82, 5 MB guard).
+/// Kompak menangani kompresi saat disimpan.
 Future<(Uint8List?, String?)> _pickPhotoBytes(ImageSource source) async {
   try {
     final file = await ImagePicker().pickImage(
       source: source,
-      maxWidth: 1440,
-      maxHeight: 1440,
-      imageQuality: 82,
+      requestFullMetadata: false,
     );
     if (file == null) return (null, null);
     if (await file.length() > 5 * 1024 * 1024) {

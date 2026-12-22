@@ -19,29 +19,48 @@ Future<void> backgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  // Optional at build time: --dart-define-from-file=.env.json selects the
-  // real backend; otherwise the in-memory backend runs.
-  final container = ProviderContainer();
-  if (SupabaseEnv.configured) {
-    await Supabase.initialize(
-      url: SupabaseEnv.url,
-      publishableKey: SupabaseEnv.key,
-    );
-    // The OAuth callback (deep link) signs in outside any screen: resolve
-    // the session and let the bootstrap route pick the destination.
-    Supabase.instance.client.auth.onAuthStateChange.listen((data) async {
-      if (data.event != AuthChangeEvent.signedIn) return;
-      await container.read(sessionProvider.notifier).bootstrap();
-      container.read(routerProvider).go('/');
-      await PushService.instance.registerCurrentToken();
-    });
+  if (!SupabaseEnv.configured) {
+    runApp(const MissingConfiguration());
+    return;
   }
+  await Firebase.initializeApp();
+  final container = ProviderContainer();
+  await Supabase.initialize(
+    url: SupabaseEnv.url,
+    publishableKey: SupabaseEnv.key,
+  );
+  // The OAuth callback (deep link) signs in outside any screen: resolve
+  // the session and let the bootstrap route pick the destination.
+  Supabase.instance.client.auth.onAuthStateChange.listen((data) async {
+    if (data.event != AuthChangeEvent.signedIn) return;
+    await container.read(sessionProvider.notifier).bootstrap();
+    container.read(routerProvider).go('/');
+    await PushService.instance.registerCurrentToken();
+  });
   unawaited(PushService.instance.init());
   runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const DuodleApp(),
+    UncontrolledProviderScope(container: container, child: const DuodleApp()),
+  );
+}
+
+class MissingConfiguration extends StatelessWidget {
+  const MissingConfiguration({super.key});
+
+  @override
+  Widget build(BuildContext context) => const MaterialApp(
+    home: Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Duodle belum terhubung ke Supabase.\n\n'
+              'Isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY di .env.json, '
+              'lalu jalankan flutter run --dart-define-from-file=.env.json.',
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

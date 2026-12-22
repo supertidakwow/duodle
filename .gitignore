@@ -47,4 +47,10 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
-/docs
+.env
+.env.*
+!.env.example.json
+/android/app/src/main/jniLibs/*/libkompak_flutter.so
+/android/app/src/main/jniLibs/*/libkrippgc_flutter.so
+/docs/*
+!/docs/media-engines.md

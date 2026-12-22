@@ -1,16 +1,23 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/session/session_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/paper_widgets.dart';
 
-class WidgetPreviewScreen extends StatefulWidget {
+class WidgetPreviewScreen extends ConsumerStatefulWidget {
   const WidgetPreviewScreen({super.key});
   @override
-  State<WidgetPreviewScreen> createState() => _WidgetPreviewState();
+  ConsumerState<WidgetPreviewScreen> createState() => _WidgetPreviewState();
 }
 
-class _WidgetPreviewState extends State<WidgetPreviewScreen> {
+class _WidgetPreviewState extends ConsumerState<WidgetPreviewScreen> {
   int selected = 0;
+  String _days() {
+    final couple = ref.watch(sessionProvider).couple;
+    if (couple == null || couple.relationshipStartDate == null) return '—';
+    return ref.read(backendProvider).daysTogether(couple).toString();
+  }
   @override
   Widget build(BuildContext context) => PaperPage('Widget layar utama', [
     const Text(
@@ -44,7 +51,7 @@ class _WidgetPreviewState extends State<WidgetPreviewScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (selected == 0)
-              Text('248', style: script.copyWith(fontSize: 60, color: clay))
+              Text(_days(), style: script.copyWith(fontSize: 60, color: clay))
             else
               Icon(
                 selected == 1
@@ -61,13 +68,13 @@ class _WidgetPreviewState extends State<WidgetPreviewScreen> {
                 'Hari bersama',
                 'Sedikit hangat untuk harimu',
                 'Dua orang. Satu ruang.',
-                'Ada surat untukmu',
+                'Surat',
               ][selected],
               style: TextStyle(color: selected == 2 ? sheet : ink),
             ),
             const SizedBox(height: 8),
             Text(
-              'Pratinjau · data contoh',
+              'Pratinjau',
               style: TextStyle(
                 color: selected == 2 ? blush : muted,
                 fontSize: 13,
@@ -80,7 +87,7 @@ class _WidgetPreviewState extends State<WidgetPreviewScreen> {
     gap,
     const Paper(
       Text(
-        'Pemasangan widget Android belum tersedia. Pratinjau ini memakai data contoh dan tidak menampilkan isi ruang kalian.',
+        'Pemasangan widget Android belum tersedia.',
       ),
     ),
   ]);

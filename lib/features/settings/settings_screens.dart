@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../core/config/feature_flags.dart';
-import '../../core/data/mock_backend.dart';
+import '../../core/data/errors.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
@@ -34,7 +34,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ? <NotificationCategory>{}
         : backend.preferencesOf(user.id);
     final notificationsOn = prefs.isNotEmpty;
-    final partnerName = session.couple?.partnerName ?? 'Raka';
+    final partnerName = session.couple?.partnerName ?? 'Pasanganmu';
 
     void setCategory(NotificationCategory category, bool enabled) {
       if (user == null) return;

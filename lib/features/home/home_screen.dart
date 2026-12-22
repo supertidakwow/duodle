@@ -40,7 +40,7 @@ class HomeScreen extends ConsumerWidget {
     final offline = session.offline;
     final days = ref.read(backendProvider).daysTogether(couple);
     final startDate = couple.relationshipStartDate;
-    final partnerName = couple.partnerName ?? 'Raka';
+    final partnerName = couple.partnerName ?? 'Pasanganmu';
     final letters = ref.watch(lettersProvider);
     final moods = ref.watch(moodsProvider);
     final now = DateTime.now();

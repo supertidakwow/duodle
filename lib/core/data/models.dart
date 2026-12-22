@@ -1,5 +1,4 @@
 /// Domain models for the P0/P1 features (F01–F11).
-/// Server IDs are UUIDs in production; the mock backend generates simple ids.
 library;
 
 import 'dart:typed_data';

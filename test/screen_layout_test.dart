@@ -8,8 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:duodle/app/theme/app_theme.dart';
-import 'package:duodle/app/memories.dart';
-import 'package:duodle/app/drawing.dart';
+import 'package:duodle/features/memories/memories_screens.dart';
+import 'package:duodle/features/doodle/doodle_screens.dart';
+import 'package:duodle/features/us/bucket_list_screen.dart';
 import 'package:duodle/features/auth/login_screen.dart';
 import 'package:duodle/features/auth/register_screen.dart';
 import 'package:duodle/features/home/home_screen.dart';
@@ -23,19 +24,30 @@ import 'package:duodle/features/us/us_screen.dart';
 import 'package:duodle/features/us/profile_screen.dart';
 import 'package:duodle/features/us/settings_screens.dart';
 import 'package:duodle/core/session/session_controller.dart';
-import 'package:duodle/core/data/mock_backend.dart';
+
+import 'support/mock_backend.dart';
 
 class _Session extends SessionController {
   _Session(super.backend, super.refresh, SessionState initial) {
     state = initial;
   }
 }
+
 /// Wraps a page in the real router shell so the bottom nav renders exactly
 /// as in the app; standalone pages stay untouched.
 Widget _wrapWithShell(String key, Widget page) {
-  const shellPages = {'04-home', '06-letters', '06-detail', '06-compose',
-      '07-us', '08-settings', '08-notifications', '17-profile', '09-memories',
-      '14-gallery'};
+  const shellPages = {
+    '04-home',
+    '06-letters',
+    '06-detail',
+    '06-compose',
+    '07-us',
+    '08-settings',
+    '08-notifications',
+    '17-profile',
+    '09-memories',
+    '14-gallery',
+  };
   if (!shellPages.contains(key)) return page;
   final router = GoRouter(
     initialLocation: '/_test',
@@ -55,19 +67,20 @@ Widget _wrapWithShell(String key, Widget page) {
           },
         ),
         branches: [
-          for (final path in ['/_test', '/_branch-1', '/_branch-2', '/_branch-3'])
+          for (final path in [
+            '/_test',
+            '/_branch-1',
+            '/_branch-2',
+            '/_branch-3',
+          ])
             StatefulShellBranch(
-              routes: [
-                GoRoute(path: path, builder: (_, _) => page),
-              ],
+              routes: [GoRoute(path: path, builder: (_, _) => page)],
             ),
         ],
       ),
     ],
   );
-  return MaterialApp.router(
-    routerConfig: router,
-  );
+  return MaterialApp.router(routerConfig: router);
 }
 
 void main() {
@@ -105,14 +118,6 @@ void main() {
         await (FontLoader(e.key)..addFont(rootBundle.load(e.value))).load();
       }
     });
-    final album = Album()
-      ..plans.addAll([
-        ('Lihat laut yang belum pernah kita lihat', false),
-        ('Kopi di tiga kafe berbeda', true),
-      ]);
-    album.events[DateUtils.dateOnly(DateTime.now())] = [
-      'Makan malam di tempat pertama kali',
-    ];
     final pages = <String, Widget>{
       '01-onboarding': const OnboardingScreen(),
       '02-login': const LoginScreen(),
@@ -127,12 +132,12 @@ void main() {
       '07-us': const UsScreen(),
       '08-settings': const PrivacyScreen(),
       '08-notifications': const NotificationsScreen(),
-      '09-memories': Scaffold(body: SafeArea(child: Memories(album))),
-      '10-add-memory': const AddMemory(),
-      '11-calendar': CalendarPage(album),
-      '12-bucket-list': Plans(album),
-      '13-canvas': const CanvasPage(),
-      '14-gallery': Scaffold(body: SafeArea(child: DoodleGallery([]))),
+      '09-memories': const MemoriesScreen(),
+      '10-add-memory': const AddMemoryScreen(),
+      '11-calendar': const CalendarScreen(),
+      '12-bucket-list': const BucketListScreen(),
+      '13-canvas': const DoodleCanvasScreen(),
+      '14-gallery': const DoodleGalleryScreen(),
       '16-widget': const WidgetPreviewScreen(),
       '17-profile': const ProfileScreen(),
     };
@@ -147,12 +152,9 @@ void main() {
           ProviderScope(
             key: UniqueKey(),
             overrides: [
+              backendProvider.overrideWithValue(backend),
               sessionProvider.overrideWith(
-                (ref) => _Session(
-                  backend,
-                  SessionRefresh(),
-                  session.state,
-                ),
+                (ref) => _Session(backend, SessionRefresh(), session.state),
               ),
             ],
             child: RepaintBoundary(
@@ -169,10 +171,7 @@ void main() {
                   ),
                   child: child!,
                 ),
-                home: _wrapWithShell(
-                  page.key,
-                  page.value,
-                ),
+                home: _wrapWithShell(page.key, page.value),
               ),
             ),
           ),
@@ -186,7 +185,8 @@ void main() {
         } else {
           await tester.pumpAndSettle();
         }
-        expect(tester.takeException(), isNull, reason: page.key);        if (size.width == 393 &&
+        expect(tester.takeException(), isNull, reason: page.key);
+        if (size.width == 393 &&
             const bool.fromEnvironment('CAPTURE_SCREENS')) {
           await tester.runAsync(() async {
             final image =

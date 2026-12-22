@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
-import '../../core/data/mock_backend.dart';
+import '../../core/data/errors.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/doodle_button.dart';

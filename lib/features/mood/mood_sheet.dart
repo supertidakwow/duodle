@@ -82,7 +82,6 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final mood = _selected;
     if (mood == null || _busy) return;
     setState(() => _busy = true);
-    // Mock backend commits instantly; when the session is offline the
     final offline = ref.read(sessionProvider).offline;
     await ref
         .read(moodsProvider.notifier)
@@ -119,7 +118,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     final user = ref.watch(sessionProvider).user;
     final offline = ref.watch(sessionProvider.select((s) => s.offline));
     final partner = ref.watch(
-      sessionProvider.select((s) => s.couple?.partnerName ?? 'Raka'),
+      sessionProvider.select((s) => s.couple?.partnerName ?? 'Pasanganmu'),
     );
     final mine = ref
         .watch(moodsProvider)

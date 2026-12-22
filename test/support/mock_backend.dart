@@ -4,8 +4,9 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart' show Icons, Offset;
 
-import 'backend.dart';
-import 'models.dart';
+import 'package:duodle/core/data/backend.dart';
+import 'package:duodle/core/data/errors.dart';
+import 'package:duodle/core/data/models.dart';
 
 /// In-memory mock backend implementing the P0/P1 business rules.
 /// this seam is the repository abstraction required by NFR-10.
@@ -504,6 +505,9 @@ class MockBackend implements DuodleBackend {
   // ── F08: memories ──────────────────────────────────────────────────────────
 
   @override
+  bool get memoryReadFailed => false;
+
+  @override
   List<Memory> memoriesOf(Couple couple) {
     final list = _memories.values
         .where((m) => m.coupleId == couple.id)
@@ -862,42 +866,4 @@ class _Invite {
   final DateTime expiresAt;
   bool revoked = false;
   bool consumed = false;
-}
-
-class AuthException implements Exception {
-  AuthException(this.code, this.message);
-  final String code;
-  final String message;
-}
-
-class PairingException implements Exception {
-  PairingException(this.code, this.message, {this.offline = false});
-  final String code;
-  final String message;
-
-  /// SC-08: an offline failure must not look like an invalid code.
-  final bool offline;
-}
-
-class ValidationException implements Exception {
-  ValidationException(this.code, this.message);
-  final String code;
-  final String message;
-}
-
-/// SRS §6.2 error model: 403 / 404 / 409 mapped onto client exceptions.
-class ForbiddenException implements Exception {
-  ForbiddenException(this.message);
-  final String message;
-}
-
-class NotFoundException implements Exception {
-  NotFoundException(this.code, this.message);
-  final String code;
-  final String message;
-}
-
-class ConflictException implements Exception {
-  ConflictException(this.message);
-  final String message;
 }

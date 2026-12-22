@@ -1,3 +1,6 @@
+import 'support/mock_backend.dart';
+
+import 'package:duodle/core/session/session_controller.dart';
 import 'package:duodle/features/home/home_shell.dart';
 import 'package:duodle/app/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +41,7 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [backendProvider.overrideWithValue(MockBackend())],
           child: MaterialApp.router(
             theme: buildAppTheme(),
             routerConfig: router,

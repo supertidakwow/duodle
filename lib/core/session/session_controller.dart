@@ -6,9 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../config/feature_flags.dart';
-import '../config/supabase_env.dart';
 import '../data/backend.dart';
-import '../data/mock_backend.dart';
 import '../data/models.dart';
 import '../data/supabase_backend.dart';
 
@@ -88,7 +86,6 @@ class SessionController extends StateNotifier<SessionState> {
   /// SC-00 bootstrap: resolve session + membership. A network failure here
   /// is NOT a logout (NAV-01).
   Future<void> bootstrap() async {
-    // Supabase restores its persisted session on cold start; the mock has
     final user = state.user ?? await _backend.restoredUser();
     if (user == null) return;
     await _backend.syncRoom();
@@ -219,13 +216,8 @@ class SessionController extends StateNotifier<SessionState> {
   }
 }
 
-/// Real Supabase when launched with credentials, otherwise the in-memory
-/// backend (tests, offline demo).
 final backendProvider = Provider<DuodleBackend>((ref) {
-  if (SupabaseEnv.configured) {
-    return SupabaseBackend(Supabase.instance.client);
-  }
-  return MockBackend();
+  return SupabaseBackend(Supabase.instance.client);
 });
 
 final sessionRefreshProvider = Provider<SessionRefresh>((ref) {

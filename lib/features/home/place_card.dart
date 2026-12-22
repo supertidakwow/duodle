@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/session/session_controller.dart';
 
-/// Session-scoped shared place (mock until the backend persists it).
+/// Session-scoped shared place.
 final _placeProvider = StateProvider<String?>((ref) {
   ref.watch(sessionProvider.select((s) => (s.user?.id, s.couple?.id)));
-  return 'Kopi Sudirman';
+  return null;
 });
 
 /// DS-04 "Tempat bersama" card: place disc + name, sharer caption,
@@ -19,7 +19,8 @@ class PlaceCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final place = ref.watch(_placeProvider);
-    final partner = session.couple?.partnerName ?? 'Raka';
+    if (place == null) return const SizedBox.shrink();
+    final partner = session.couple?.partnerName ?? 'Pasanganmu';
 
     return Material(
       color: DuodleTheme.surface,
@@ -54,14 +55,14 @@ class PlaceCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        place ?? 'Tempat yang ingin kalian kunjungi',
+                        place,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: DuodleTheme.listTitle,
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Dibagikan $partner · 3 Des',
+                        'Dibagikan $partner',
                         style: DuodleTheme.listSubtitle,
                       ),
                     ],

@@ -2,21 +2,38 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:synchronized/synchronized.dart';
 import 'package:material_ui/material_ui.dart' show Offset;
 import 'package:supabase_flutter/supabase_flutter.dart'
     hide AuthException, PostgrestException;
 
-import '../data/mock_backend.dart';
+import 'errors.dart';
+import 'local_journal.dart';
+import '../media/memory_vault.dart';
+
 import 'backend.dart';
 import 'models.dart';
 
 /// Supabase-backed repository: auth, profiles, room membership, pairing RPCs
-/// client encryption design, so they stay local for now.
+/// Kenangan dienkripsi lokal. Konten lain hanya tersedia dalam sesi ini.
 class SupabaseBackend implements DuodleBackend {
-  SupabaseBackend(this._client) : _content = MockBackend();
+  SupabaseBackend(this._client);
 
   final SupabaseClient _client;
-  final MockBackend _content;
+  LocalJournal? _journal;
+  final _roomLock = Lock();
+  LocalJournal get _content {
+    final journal = _journal;
+    if (journal == null ||
+        journal.vault.user != _uid ||
+        journal.vault.room != _couple?.id) {
+      throw StateError('Ruang tidak aktif.');
+    }
+    return journal;
+  }
+
+  @override
+  bool get memoryReadFailed => _journal?.vault.readFailed ?? false;
 
   @override
   bool moodVisible = true;
@@ -49,10 +66,7 @@ class SupabaseBackend implements DuodleBackend {
   );
 
   static String _handleFor(String name) {
-    final base = name
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final base = name.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
     return base.isEmpty ? 'kamu' : base;
   }
 
@@ -209,6 +223,7 @@ class SupabaseBackend implements DuodleBackend {
   Future<void> logout() async {
     await _client.auth.signOut();
     _me = null;
+    _journal = null;
     _couple = null;
     _invite = null;
     _users.clear();
@@ -218,7 +233,9 @@ class SupabaseBackend implements DuodleBackend {
   // ── Pairing & room ────────────────────────────────────────────────────────
 
   @override
-  Future<void> syncRoom() async {
+  Future<void> syncRoom() => _roomLock.synchronized(_syncRoom);
+
+  Future<void> _syncRoom() async {
     final uid = _uid;
     if (uid == null) return;
     final membership = await _client
@@ -228,6 +245,7 @@ class SupabaseBackend implements DuodleBackend {
         .isFilter('left_at', null)
         .maybeSingle();
     if (membership == null) {
+      _journal = null;
       _couple = null;
       return;
     }
@@ -259,6 +277,13 @@ class SupabaseBackend implements DuodleBackend {
         _users[p.id] = p;
         partnerName = p.displayName;
       }
+    }
+    if (uid != _uid) return;
+    if (_journal?.vault.user != uid || _journal?.vault.room != coupleId) {
+      final journal = LocalJournal(MemoryVault(uid, coupleId));
+      await journal.restore();
+      if (uid != _uid) return;
+      _journal = journal;
     }
     _couple = Couple(
       id: coupleId,
@@ -375,12 +400,10 @@ class SupabaseBackend implements DuodleBackend {
   Future<void> unpair(UserProfile user) async {
     final coupleId = _couple?.id;
     if (coupleId == null) return;
-    final data = await _client.rpc(
-      'unpair',
-      params: {'p_couple_id': coupleId},
-    );
+    final data = await _client.rpc('unpair', params: {'p_couple_id': coupleId});
     final map = (data as Map).cast<String, dynamic>();
     if (map['ok'] != true) _pairingError(map['error']);
+    _journal = null;
     _couple = null;
     _invite = null;
   }
@@ -463,7 +486,7 @@ class SupabaseBackend implements DuodleBackend {
     );
   }
 
-  // shortcut: content needs encrypted_payload + media, upgrade with the
+  // Konten lokal dibatasi berdasarkan akun dan ruang aktif.
 
   @override
   int daysTogether(Couple couple) => _content.daysTogether(couple);

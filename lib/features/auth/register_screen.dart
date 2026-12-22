@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, OtpType;
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../core/config/feature_flags.dart';
-import '../../core/data/mock_backend.dart';
+import '../../core/data/errors.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/doodle_button.dart';
@@ -199,8 +200,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     if (email == null) return;
     setState(() => _busy = true);
     try {
-      // The mock backend has no dedicated verification resend; the recovery
-      await ref.read(sessionProvider.notifier).sendPasswordReset(email);
+      await Supabase.instance.client.auth.resend(type: OtpType.signup, email: email);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Tautan verifikasi dikirim ulang.')),

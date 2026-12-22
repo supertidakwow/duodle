@@ -83,6 +83,7 @@ abstract interface class DuodleBackend {
     bool enabled,
   );
 
+  bool get memoryReadFailed;
   List<Memory> memoriesOf(Couple couple);
   Memory? memoryById(String id);
   Future<Memory> addMemory({
