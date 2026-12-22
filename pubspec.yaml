@@ -19,9 +19,9 @@ dependencies:
   material_ui: ^1.12.0
   flutter_rust_bridge: 2.12.0
   kompak_flutter:
-    path: packages/kompak_flutter
+    path: ../kompak/bindings/flutter
   krippgc_flutter:
-    path: packages/krippgc_flutter
+    path: ../krippqc/bindings/flutter
   flutter_secure_storage: ^10.0.0
   path_provider: ^2.1.5
   synchronized: ^3.3.0

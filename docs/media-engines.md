@@ -43,19 +43,26 @@ sequenceDiagram
     R-->>UI: File lokal setelah autentikasi
 ```
 
-## Android dengan file .so yang sudah dikompilasi
+## Hubungkan binding Dart
 
-Dari folder Duodle, jalankan `flutter pub get` lalu `flutter run -t lib/engine_demo.dart`. Flutter membaca paket Dart di `packages/kompak_flutter` dan `packages/krippgc_flutter`. Pastikan `android/app/src/main/jniLibs/<ABI>/` berisi `libkompak_flutter.so` dan `libkrippgc_flutter.so` untuk ABI perangkat.
+Flutter membaca `../kompak/bindings/flutter` dan `../krippqc/bindings/flutter` langsung lewat dependensi `path`. Kedua folder harus memuat `pubspec.yaml`, termasuk saat file native sudah tersedia. Nama paket Dart tetap `kompak_flutter` dan `krippgc_flutter`.
 
-Binding FRB 2.12.0 diambil dari `kompak-engine` (0b5e788) dan `krippgc` (6fa2c78). Jika API Rust berubah, regenerasi binding di repo engine terkait, salin kembali `bindings/flutter/lib/` dan `bindings/flutter/pubspec.yaml` ke paket yang sesuai di `packages/`, lalu bangun ulang library native dari revisi yang sama.
+Untuk instalasi baru, jalankan dari folder induk Duodle. Lewati clone jika kedua folder sudah ada.
+
+```sh
+git clone https://github.com/supertidakwow/kompak-engine.git kompak
+git clone https://github.com/supertidakwow/krippgc.git krippqc
+```
+
+Dari folder Duodle, jalankan `flutter pub get` lalu `flutter run -t lib/engine_demo.dart` jika `android/app/src/main/jniLibs/<ABI>/` sudah berisi `libkompak_flutter.so` dan `libkrippgc_flutter.so`. Jika API Rust berubah, regenerasi binding di repo engine dan bangun ulang library native dari revisi yang sama.
 
 ## Siapkan tiga repo untuk build Rust dan tes desktop
 
 ```text
 workspace/
   duodle/
-  kompak-engine/bindings/flutter/
-  krippgc/bindings/flutter/
+  kompak/bindings/flutter/
+  krippqc/bindings/flutter/
 ```
 
 Jalankan perintah dari folder duodle. Gunakan Rust stable, Dart 3.14 atau lebih baru melalui Flutter, dan compiler C untuk libwebp. Windows memerlukan Visual Studio Build Tools C++. Folder krippgc di dalam duodle jika ada tidak dipakai.

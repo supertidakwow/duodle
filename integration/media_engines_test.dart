@@ -25,7 +25,7 @@ void main() {
     final alice = await api.createIdentity(password);
     final bob = await api.createIdentity(password);
     final source = File(
-      '../kompak-engine/bindings/flutter/rust/tests/orientation.jpg',
+      '../kompak/bindings/flutter/rust/tests/orientation.jpg',
     );
     final original = await source.readAsBytes();
     final sealed = await api.sealPhoto(

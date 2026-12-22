@@ -47,8 +47,8 @@ class MediaEngines {
   }
 
   static Future<MediaEngines> _initialize() async {
-    final compression = _open('kompak-engine', 'kompak_flutter');
-    final encryption = _open('krippgc', 'krippgc_flutter');
+    final compression = _open('kompak', 'kompak_flutter');
+    final encryption = _open('krippqc', 'krippgc_flutter');
     await kompak.KompakBridge.init(externalLibrary: compression);
     await krip.KripPgcBridge.init(externalLibrary: encryption);
     return MediaEngines._();

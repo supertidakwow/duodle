@@ -17,7 +17,7 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     MemoryVault alice() => MemoryVault('alice', 'room', root: root);
     final original = await File(
-      '../kompak-engine/bindings/flutter/rust/tests/orientation.jpg',
+      '../kompak/bindings/flutter/rust/tests/orientation.jpg',
     ).readAsBytes();
     final memory = Memory(
       id: 'a',
