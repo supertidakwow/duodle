@@ -81,6 +81,8 @@ dart run tool/build_engines.dart android
 flutter run -t lib/engine_demo.dart
 ```
 
+Skrip memakai `cargo ndk --platform 24` untuk API Android 24. Jika muncul `unknown package: 24`, ganti `-p` di skrip lokal dengan `--platform`. Opsi `-p` memilih paket Cargo.
+
 Build Android menaruh libkompak_flutter.so dan libkrippgc_flutter.so di android/app/src/main/jniLibs untuk arm64-v8a dan x86_64. Jalankan ulang build jika kode Rust berubah, lalu hentikan dan jalankan kembali aplikasi. Hot reload tidak memuat ulang library native.
 
 Tekan **Pilih foto dari galeri**. Demo membuat identitas sementara Bob, memproses foto dan thumbnail, membuka keduanya, lalu menampilkan thumbnail hasil dekripsi. File hasil demo dihapus saat pemrosesan selesai. Sumber milik pengguna tetap ada. Demo tidak mengunggah data.

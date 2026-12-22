@@ -21,7 +21,7 @@ Future<void> main(List<String> args) async {
         'arm64-v8a',
         '-t',
         'x86_64',
-        '-p',
+        '--platform',
         '24',
         '-o',
         root.uri.resolve('android/app/src/main/jniLibs').toFilePath(),
