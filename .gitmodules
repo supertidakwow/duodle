@@ -1,0 +1,6 @@
+[submodule "packages/kompak"]
+	path = packages/kompak
+	url = https://github.com/supertidakwow/kompak-engine.git
+[submodule "packages/krippqc"]
+	path = packages/krippqc
+	url = https://github.com/supertidakwow/krippgc.git

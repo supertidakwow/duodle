@@ -112,7 +112,7 @@ void main() {
     );
     final journal = LocalJournal(vault());
     final photo = await File(
-      '../kompak/bindings/flutter/rust/tests/orientation.jpg',
+      'packages/kompak/bindings/flutter/rust/tests/orientation.jpg',
     ).readAsBytes();
     final item = await journal.addMemory(
       author: user,

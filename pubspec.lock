@@ -584,14 +584,14 @@ packages:
   kompak_flutter:
     dependency: "direct main"
     description:
-      path: "../kompak/bindings/flutter"
+      path: "packages/kompak/bindings/flutter"
       relative: true
     source: path
     version: "0.1.0"
   krippgc_flutter:
     dependency: "direct main"
     description:
-      path: "../krippqc/bindings/flutter"
+      path: "packages/krippqc/bindings/flutter"
       relative: true
     source: path
     version: "0.1.0"

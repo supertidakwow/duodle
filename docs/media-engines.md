@@ -45,24 +45,27 @@ sequenceDiagram
 
 ## Hubungkan binding Dart
 
-Flutter membaca `../kompak/bindings/flutter` dan `../krippqc/bindings/flutter` langsung lewat dependensi `path`. Kedua folder harus memuat `pubspec.yaml`, termasuk saat file native sudah tersedia. Nama paket Dart tetap `kompak_flutter` dan `krippgc_flutter`.
+Flutter membaca `packages/kompak/bindings/flutter` dan `packages/krippqc/bindings/flutter` langsung lewat dependensi `path`. Kedua folder harus memuat `pubspec.yaml`, termasuk saat file native sudah tersedia. Nama paket Dart tetap `kompak_flutter` dan `krippgc_flutter`.
 
-Untuk instalasi baru, jalankan dari folder induk Duodle. Lewati clone jika kedua folder sudah ada.
+Untuk instalasi baru, jalankan `git clone --recurse-submodules https://github.com/supertidakwow/duodle.git`. Akun Git perlu akses ke ketiga repo.
+
+Jika Duodle sudah ada, jalankan dari folder Duodle setelah setiap pull yang mengubah versi engine.
 
 ```sh
-git clone https://github.com/supertidakwow/kompak-engine.git kompak
-git clone https://github.com/supertidakwow/krippgc.git krippqc
+git submodule update --init --recursive
+git submodule status
 ```
+
+GitHub menampilkan setiap submodule sebagai tautan ke commit engine yang dipakai Duodle. Saat memperbarui engine, push commit ke repo engine terlebih dahulu, lalu commit perubahan referensi submodule di Duodle.
 
 Dari folder Duodle, jalankan `flutter pub get` lalu `flutter run -t lib/engine_demo.dart` jika `android/app/src/main/jniLibs/<ABI>/` sudah berisi `libkompak_flutter.so` dan `libkrippgc_flutter.so`. Jika API Rust berubah, regenerasi binding di repo engine dan bangun ulang library native dari revisi yang sama.
 
 ## Siapkan tiga repo untuk build Rust dan tes desktop
 
 ```text
-workspace/
-  duodle/
-  kompak/bindings/flutter/
-  krippqc/bindings/flutter/
+duodle/
+  packages/kompak/bindings/flutter/
+  packages/krippqc/bindings/flutter/
 ```
 
 Jalankan perintah dari folder duodle. Gunakan Rust stable, Dart 3.14 atau lebih baru melalui Flutter, dan compiler C untuk libwebp. Windows memerlukan Visual Studio Build Tools C++. Folder krippgc di dalam duodle jika ada tidak dipakai.

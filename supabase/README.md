@@ -17,7 +17,7 @@ Jalankan seluruh file di `migrations/` berdasarkan timestamp. Hentikan penulisan
 
 ## Uji lokal
 
-Dari root Duodle, dengan Node.js dan repo KripPGC di `../krippgc`, jalankan perintah berikut di Bash.
+Dari root Duodle, dengan Node.js dan repo KripPGC di `packages/krippqc`, jalankan perintah berikut di Bash.
 
 ```sh
 work=$(mktemp -d)

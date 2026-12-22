@@ -10,9 +10,11 @@ Future<void> main(List<String> args) async {
   }
   final root = Directory.current;
   for (final repo in ['kompak', 'krippqc']) {
-    final dir = Directory('../$repo/bindings/flutter/rust');
+    final dir = Directory('packages/$repo/bindings/flutter/rust');
     if (!File.fromUri(dir.uri.resolve('Cargo.toml')).existsSync()) {
-      throw StateError('Jalankan dari duodle dan periksa lokasi $repo.');
+      throw StateError(
+        'Periksa packages/$repo. Jalankan git submodule update --init --recursive.',
+      );
     }
     final cmd = [
       if (android) ...[

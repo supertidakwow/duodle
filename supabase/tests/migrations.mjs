@@ -60,10 +60,10 @@ create function storage.foldername(text) returns text[] language sql as $$ selec
 insert into couples(id,status) values ('${r}','active');
 insert into couple_members(couple_id,user_id,slot) values ('${r}','${a}',1), ('${r}','${b}',2);
 set role authenticated;`);
-  const pk = fs.readFileSync("../krippgc/tests/vectors/public.kpgp").toString(
+  const pk = fs.readFileSync("packages/krippqc/tests/vectors/public.kpgp").toString(
     "base64",
   );
-  const env = fs.readFileSync("../krippgc/tests/vectors/key.kpge").toString(
+  const env = fs.readFileSync("packages/krippqc/tests/vectors/key.kpge").toString(
     "base64",
   );
   for (const id of [b, a]) {

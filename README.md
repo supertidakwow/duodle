@@ -4,7 +4,7 @@ Flutter memakai Supabase untuk akun dan pairing, Firebase untuk notifikasi, Komp
 
 ## Menjalankan Android
 
-Letakkan folder `duodle`, `kompak` dan `krippqc` berdampingan. Flutter memakai `bindings/flutter` langsung dari masing-masing repo engine. Jika kedua file `.so` sudah tersedia di `android/app/src/main/jniLibs/<ABI>/`, lewati langkah `dart run tool/build_engines.dart android`.
+Folder `packages/` berisi Git submodule [Kompak](https://github.com/supertidakwow/kompak-engine) dan [KripPGC](https://github.com/supertidakwow/krippgc). Flutter memakai `bindings/flutter` langsung dari masing-masing repo engine. Jika kedua file `.so` sudah tersedia di `android/app/src/main/jniLibs/<ABI>/`, lewati langkah `dart run tool/build_engines.dart android`.
 
 Untuk mengompilasi ulang Rust, siapkan Flutter, Android SDK dan NDK, Rust stable, serta cargo-ndk sesuai [panduan engine](docs/media-engines.md).
 
@@ -13,6 +13,7 @@ Salin `.env.example.json` menjadi `.env.json` dan isi `SUPABASE_URL` serta `SUPA
 `android/app/google-services.json` mengonfigurasi Firebase untuk `com.subbar.duodle`. Supabase tetap memerlukan konfigurasinya sendiri. Tanpa konfigurasi, aplikasi menampilkan petunjuk penyiapan.
 
 ```sh
+git submodule update --init --recursive
 flutter pub get
 dart run tool/build_engines.dart android
 flutter run --dart-define-from-file=.env.json

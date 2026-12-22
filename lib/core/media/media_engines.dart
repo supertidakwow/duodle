@@ -37,7 +37,9 @@ class MediaEngines {
     final file = Platform.isWindows
         ? '$name.dll'
         : 'lib$name.${Platform.isMacOS ? "dylib" : "so"}';
-    final path = File('../$repo/bindings/flutter/rust/target/release/$file');
+    final path = File(
+      'packages/$repo/bindings/flutter/rust/target/release/$file',
+    );
     if (!path.existsSync()) {
       throw StateError(
         'Bangun $file dari folder Duodle dengan dart run tool/build_engines.dart',

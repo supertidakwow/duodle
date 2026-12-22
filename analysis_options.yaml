@@ -13,6 +13,10 @@ analyzer:
   exclude:
     - build/**
     - android/**
+    # Standalone engine tools use their own dependencies. Keep binding libraries in scope.
+    - packages/kompak/bindings/flutter/bin/**
+    - packages/kompak/integration/**
+    - packages/krippqc/audit/**
 
 linter:
   # The lint rules applied to this project can be customized in the
