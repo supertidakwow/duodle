@@ -172,6 +172,7 @@ class LocalJournal {
     String? title,
     String? caption,
     List<Uint8List> photos = const [],
+    bool share = false,
     List<String> tags = const [],
   }) async {
     if (photos.length > 10) {
@@ -200,7 +201,7 @@ class LocalJournal {
       caption: caption?.trim(),
       tags: tags,
     );
-    await vault.write(memory);
+    await vault.write(memory, share: share);
     _memories[memory.id] = memory;
     return memory;
   }
@@ -214,6 +215,7 @@ class LocalJournal {
     String? title,
     String? caption,
     List<Uint8List>? photos,
+    bool share = false,
     List<String>? tags,
   }) async {
     final current = _memories[memoryId];
@@ -247,7 +249,7 @@ class LocalJournal {
       tags: tags ?? current.tags,
       version: current.version + 1,
     );
-    await vault.write(updated);
+    await vault.write(updated, share: share);
     _memories[memoryId] = updated;
     return updated;
   }

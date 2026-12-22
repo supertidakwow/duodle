@@ -1,4 +1,3 @@
-import '../../core/network/connection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -50,12 +49,7 @@ class HomeShell extends ConsumerWidget {
     return Scaffold(
       backgroundColor: DuodleTheme.background,
       extendBody: true,
-      body: Column(
-        children: [
-          const OfflineBanner(),
-          Expanded(child: shell),
-        ],
-      ),
+      body: shell,
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -198,47 +192,6 @@ class _Tab extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Offline banner: cached-data notice, never penalizes.
-class OfflineBanner extends ConsumerWidget {
-  const OfflineBanner({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final network = ref.watch(connectionProvider);
-    if (!network.unavailable) return const SizedBox.shrink();
-    return Material(
-      color: DuodleTheme.vanilla,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: DuodleTheme.pageMargin,
-            vertical: DuodleTheme.s,
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.wifi_off_outlined,
-                size: 16,
-                color: DuodleTheme.warning,
-              ),
-              const SizedBox(width: DuodleTheme.s),
-              Expanded(
-                child: Text(
-                  '${network.label} Kenangan lokal tetap tersedia.',
-                  style: DuodleTheme.listSubtitle.copyWith(
-                    color: DuodleTheme.ink,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

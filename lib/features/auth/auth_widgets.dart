@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/config/supabase_env.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 
 /// Google mark per DS-02 "OAuth Google": simple 4-color G drawn with paths
 /// (decorative — the label carries the meaning).
@@ -60,11 +61,7 @@ class _AuthGoogleMarkPainter extends CustomPainter {
 /// answers honestly instead of failing silently.
 Future<void> startGoogleSignIn(BuildContext context) async {
   if (!SupabaseEnv.configured) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Masuk dengan Google belum tersedia di build ini.'),
-      ),
-    );
+    NoticeStrip.show(context, 'Masuk dengan Google belum tersedia di build ini.');
     return;
   }
   try {
@@ -74,9 +71,7 @@ Future<void> startGoogleSignIn(BuildContext context) async {
     );
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal membuka Google. Coba lagi.')),
-      );
+      NoticeStrip.show(context, 'Gagal membuka Google. Coba lagi.');
     }
   }
 }

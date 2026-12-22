@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/network/connection.dart';
 import '../../core/media/room_keys.dart';
+import '../../core/media/b2_upload.dart';
 
 class RoomKeysScreen extends ConsumerStatefulWidget {
   const RoomKeysScreen(this.keys, this.partner, {super.key});
@@ -141,10 +143,6 @@ class _RoomKeysState extends ConsumerState<RoomKeysScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          if (network.unavailable)
-            Text(
-              '${network.label} Pertukaran dan pemulihan kunci memerlukan koneksi.',
-            ),
           if (busy) const LinearProgressIndicator(),
           if (error != null)
             Text(
@@ -221,8 +219,12 @@ class _RoomKeysState extends ConsumerState<RoomKeysScreen> {
                 ),
                 if (!needsRestore && registered)
                   OutlinedButton(
-                    onPressed: () =>
-                        _run(() => keys.confirm(widget.partner, other!)),
+                    onPressed: () => _run(() async {
+                      await keys.confirm(widget.partner, other!);
+                      if (mounted) {
+                        unawaited(ref.read(uploadQueueProvider)?.drain());
+                      }
+                    }),
                     child: const Text('Semua grup cocok'),
                   ),
               ],
@@ -238,7 +240,11 @@ class _RoomKeysState extends ConsumerState<RoomKeysScreen> {
                     }
                     await _run();
                   },
-            child: const Text('Muat ulang'),
+            child: Text(
+              network == NetworkStatus.offline
+                  ? 'Hubungkan internet dan coba lagi'
+                  : 'Muat ulang',
+            ),
           ),
         ],
       ),

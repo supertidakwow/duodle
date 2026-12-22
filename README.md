@@ -1,6 +1,6 @@
 # Duodle
 
-Flutter memakai Supabase untuk akun dan pairing, Firebase untuk notifikasi, serta Kompak dan KripPGC untuk Kenangan lokal.
+Flutter memakai Supabase untuk akun dan pairing, Firebase untuk notifikasi, Kompak dan KripPGC untuk Kenangan, serta Backblaze B2 untuk unggahan terenkripsi.
 
 ## Menjalankan Android
 
@@ -16,9 +16,9 @@ dart run tool/build_engines.dart android
 flutter run --dart-define-from-file=.env.json
 ```
 
-Terapkan [migrasi kunci ruang](supabase/migrations/20261222000000_room_keys.sql) setelah migrasi awal Supabase. Pembuatan identitas pertama memerlukan koneksi untuk memeriksa apakah akun sudah memiliki kunci di ruang itu. Identitas lokal yang sudah ada tetap dapat dipakai tanpa mengambil kunci dari server.
+Terapkan [seluruh migrasi Supabase](supabase/README.md) sesuai urutan sampai `upload_queue` sebelum mengaktifkan aplikasi. Pembuatan identitas pertama memerlukan koneksi untuk memeriksa apakah akun sudah memiliki kunci di ruang itu. Identitas lokal yang sudah ada tetap dapat dipakai tanpa mengambil kunci dari server.
 
-Setelah masuk dan pairing, buka **Kenangan → Tambah kenangan**. Pilih foto atau tulis catatan, simpan, lalu buka kembali dari timeline. Buka **Kita → Pengaturan → Kunci dan pemulihan** untuk memverifikasi pasangan dan mencadangkan identitas. Kode pemulihan hanya mengembalikan kunci. Foto dan catatan belum disinkronkan ke server. Mood, surat, agenda, daftar rencana dan coretan masih lokal selama sesi, tanpa pengiriman lintas perangkat.
+Setelah masuk dan pairing, buka **Kenangan → Tambah kenangan**. Pilih foto atau tulis catatan, simpan, lalu buka kembali dari timeline. Buka **Kita → Pengaturan → Kunci dan pemulihan** untuk memverifikasi pasangan dan mencadangkan identitas. Kode pemulihan hanya mengembalikan kunci. Centang **Unggah untuk pasangan** untuk mengantrekan versi ini. Unduhan ke HP pasangan belum tersedia. Lihat [konfigurasi B2 dan antrean](docs/media-engines.md#antrean-backblaze-b2). Mood, surat, agenda, daftar rencana dan coretan masih lokal selama sesi, tanpa pengiriman lintas perangkat.
 
 ## Tes komputer
 

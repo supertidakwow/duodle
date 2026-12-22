@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
@@ -622,11 +623,7 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
         // Queued locally — the draft is consumed, the status shows in the
         ComposeLetterScreen.draft = '';
         context.go('/letters');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.message ?? 'Menunggu koneksi.'),
-          ),
-        );
+        NoticeStrip.show(context, result.message ?? 'Menunggu koneksi.');
       case LetterStatus.failed:
         // Keep the draft so the author can retry the same content.
         setState(

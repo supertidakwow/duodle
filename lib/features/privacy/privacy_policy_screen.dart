@@ -40,10 +40,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
     ),
     (
       'Enkripsi dan akses operator',
-      'Data dilindungi dengan otorisasi ketat di server dan transmisi HTTPS, '
-          'tetapi belum dienkripsi ujung-ke-ujung pada versi ini. Server '
-          'secara teknis dapat membaca konten yang disimpan. Kami tidak '
-          'klaim E2EE.',
+      'Kenangan dienkripsi di HP. Jika kamu memilih unggah untuk pasangan, '
+          'Backblaze B2 menyimpan file terenkripsi. Supabase menyimpan kunci '
+          'file yang sudah dibungkus untuk masing-masing penerima serta '
+          'metadata seperti ukuran dan identitas pemilik. Menghapus kenangan '
+          'di HP tidak menghapus salinan di B2.',
     ),
     (
       'Menghapus data',

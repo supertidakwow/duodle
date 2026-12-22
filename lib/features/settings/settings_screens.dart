@@ -1,12 +1,12 @@
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import '../../core/media/room_keys.dart';
 import 'room_keys_screen.dart';
-import '../../core/network/connection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/config/feature_flags.dart';
 import '../../core/data/errors.dart';
 import '../../core/data/models.dart';
@@ -30,7 +30,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
-    final network = ref.watch(connectionProvider);
     final session = ref.watch(sessionProvider);
     final user = session.user;
     final backend = ref.read(backendProvider);
@@ -67,13 +66,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             DuodleTheme.xxxl,
           ),
           children: [
-            SettingsCardTile(
-              icon: network.unavailable ? Icons.wifi_off_outlined : Icons.wifi,
-              title: 'Koneksi Duodle',
-              subtitle: network.label,
-              trailing: const Icon(Icons.refresh),
-              onTap: () => ref.read(connectionProvider.notifier).refresh(),
-            ),
             if (user != null && session.isPaired && session.couple?.partnerId != null)
               SettingsCardTile(
                 icon: Icons.key_outlined,
@@ -87,8 +79,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     MaterialPageRoute(builder: (_) => RoomKeysScreen(keys,couple.partnerId!)));
                   if (restored == true && mounted) {
                     await ref.read(sessionProvider.notifier).refreshCouple();
-                    if(context.mounted) { ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content:Text('Identitas dipulihkan. Verifikasi ulang kunci pasangan.')));
+                    if (context.mounted) {
+                      NoticeStrip.show(
+                        context,
+                        'Identitas dipulihkan. Verifikasi ulang kunci pasangan.',
+                      );
                     }
                   }
                 },
@@ -358,17 +353,12 @@ class _DangerZone extends ConsumerWidget {
       await ref.read(backendProvider).login(email: email, password: password);
     } on AuthException {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kata sandi salah. Coba lagi.')),
-        );
+        NoticeStrip.show(context, 'Kata sandi salah. Coba lagi.');
       }
       return;
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Belum bisa menghapus akun. Coba lagi.')),
-        );
+        NoticeStrip.show(context, 'Belum bisa menghapus akun. Coba lagi.');
       }
       return;
     }
@@ -498,9 +488,7 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
       _cacheBytes = 0;
       _cleared = true;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Cache lokal dibersihkan.')),
-    );
+    NoticeStrip.show(context, 'Cache lokal dibersihkan.');
   }
 
   @override

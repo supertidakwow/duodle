@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/data/errors.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
@@ -91,7 +92,7 @@ class MemoriesScreen extends ConsumerWidget {
               child: Text(
                 ref.read(backendProvider).memoryReadFailed
                     ? 'Sebagian kenangan tidak bisa dibuka. Periksa kunci dan penyimpanan perangkat.'
-                    : 'Kenangan terenkripsi di perangkat ini. Belum dibagikan ke pasangan.',
+                    : 'Kenangan terenkripsi. Hanya yang kamu pilih yang diunggah.',
                 style: DuodleTheme.caption,
               ),
             ),
@@ -1018,6 +1019,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
 
   DateTime _date = DateUtils.dateOnly(DateTime.now());
   List<Uint8List> _photos = [];
+  bool _share = false;
 
   String? _editingId;
   int _version = 0;
@@ -1136,6 +1138,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
           title: title.isEmpty ? null : title,
           caption: story.isEmpty ? null : story,
           photos: _photos,
+          share: _share,
         );
       } else {
         // Trimmed strings (possibly empty) so clearing a field actually
@@ -1146,9 +1149,13 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
           title: title,
           caption: story,
           photos: _photos,
+          share: _share,
         );
       }
       if (!mounted) return;
+      if (_share) {
+        NoticeStrip.show(context, 'Tersimpan di HP dan masuk antrean unggah.');
+      }
       _finish('/memories');
     } on ConflictException catch (e) {
       if (!mounted) return;
@@ -1441,6 +1448,19 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                 style: DuodleTheme.listSubtitle,
               ),
               const SizedBox(height: DuodleTheme.l),
+              CheckboxListTile(
+                value: _share,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Unggah untuk pasangan'),
+                subtitle: const Text(
+                  'Unggah versi ini saat online setelah verifikasi kunci. '
+                  'Menghapus versi lokal tidak menghapus salinan di server.',
+                ),
+                onChanged: _saving ? null : (value) => setState(() {
+                  _share = value ?? false;
+                  _dirty = true;
+                }),
+              ),
               TextField(
                 controller: _title,
                 maxLength: 80,
@@ -1561,16 +1581,11 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
       await ref.read(memoriesProvider.notifier).delete(widget.memoryId);
     } on ForbiddenException catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
+      NoticeStrip.show(context, e.message);
       return;
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Kenangan belum bisa dihapus dari perangkat."),
-          ),
-        );
+        NoticeStrip.show(context, "Kenangan belum bisa dihapus dari perangkat.");
       }
       return;
     }

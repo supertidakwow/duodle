@@ -558,6 +558,7 @@ class SupabaseBackend implements DuodleBackend {
     String? title,
     String? caption,
     List<Uint8List> photos = const [],
+    bool share = false,
     List<String> tags = const [],
   }) => _content.addMemory(
     author: author,
@@ -566,6 +567,7 @@ class SupabaseBackend implements DuodleBackend {
     title: title,
     caption: caption,
     photos: photos,
+    share: share,
     tags: tags,
   );
 
@@ -578,6 +580,7 @@ class SupabaseBackend implements DuodleBackend {
     String? title,
     String? caption,
     List<Uint8List>? photos,
+    bool share = false,
     List<String>? tags,
   }) => _content.updateMemory(
     user: user,
@@ -587,6 +590,7 @@ class SupabaseBackend implements DuodleBackend {
     title: title,
     caption: caption,
     photos: photos,
+    share: share,
     tags: tags,
   );
 

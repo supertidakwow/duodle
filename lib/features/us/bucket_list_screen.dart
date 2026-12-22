@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/data/errors.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
@@ -43,8 +44,7 @@ class BucketListScreen extends ConsumerWidget {
     } on ConflictException catch (e) {
       ref.read(bucketProvider.notifier).refresh();
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        NoticeStrip.show(context, e.message);
       }
     }
   }
@@ -181,8 +181,7 @@ class BucketListScreen extends ConsumerWidget {
       // SC-26 acceptance: stale write → reload, then the row reflects truth.
       ref.read(bucketProvider.notifier).refresh();
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        NoticeStrip.show(context, e.message);
       }
     }
   }

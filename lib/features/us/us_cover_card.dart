@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/session/session_controller.dart';
 
 /// Couple card (DS-07 "Pair Card") with an optional uploadable background photo: two avatars, divider, "Bersama dari" date and a…
@@ -54,9 +55,7 @@ class _UsCoverCardState extends ConsumerState<UsCoverCard> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Foto belum bisa dibuka. Coba lagi.')),
-        );
+        NoticeStrip.show(context, 'Foto belum bisa dibuka. Coba lagi.');
       }
     } finally {
       if (mounted) setState(() => _uploading = false);

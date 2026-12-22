@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/data/errors.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
@@ -51,8 +52,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _savedName = name;
     if (!mounted) return;
     setState(() => _saving = false);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Nama tersimpan.')));
+    NoticeStrip.show(context, 'Nama tersimpan.');
   }
 
   /// DS-17: leaving with an unsaved name asks before discarding.
@@ -328,10 +328,8 @@ class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
     }
     if (!mounted) return;
     if (problem == null) {
+      NoticeStrip.show(context, 'Kata sandi diperbarui.');
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kata sandi diperbarui.')),
-      );
       return;
     }
     setState(() {

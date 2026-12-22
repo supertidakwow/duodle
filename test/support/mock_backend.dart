@@ -528,6 +528,7 @@ class MockBackend implements DuodleBackend {
     String? title,
     String? caption,
     List<Uint8List> photos = const [],
+    bool share = false,
     List<String> tags = const [],
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -567,6 +568,7 @@ class MockBackend implements DuodleBackend {
     String? title,
     String? caption,
     List<Uint8List>? photos,
+    bool share = false,
     List<String>? tags,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));

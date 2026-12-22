@@ -93,6 +93,7 @@ abstract interface class DuodleBackend {
     String? title,
     String? caption,
     List<Uint8List> photos = const [],
+    bool share = false,
     List<String> tags = const [],
   });
   Future<Memory> updateMemory({
@@ -103,6 +104,7 @@ abstract interface class DuodleBackend {
     String? title,
     String? caption,
     List<Uint8List>? photos,
+    bool share = false,
     List<String>? tags,
   });
   Future<void> deleteMemory({

@@ -30,51 +30,9 @@ as restrictive for all to anon,authenticated
 using (bucket_id not in ('duodle-personal','duodle-shared','duodle-media'))
 with check (bucket_id not in ('duodle-personal','duodle-shared','duodle-media'));
 
--- Exact byte reservation: every row (pending/ready/failed) counts until verified delete.
--- 8 GB soft app cap; B2 physical storage is still separately capped/monitored.
-create or replace function duodle_private.reserve_media(
- p_media_id uuid,p_visibility text,p_purpose text,p_byte_size bigint,
- p_encryption_metadata jsonb,p_couple_id uuid default null
-) returns jsonb language plpgsql security definer set search_path='' as $f$
-declare u uuid:=auth.uid(); k text; existing public.media_objects%rowtype; used_bytes numeric;
-begin
-  if not duodle_private.account_available() then return jsonb_build_object('ok',false,'error','ACCOUNT_UNAVAILABLE'); end if;
-  if p_media_id is null or p_visibility is null or p_visibility not in ('private','shared')
-     or p_purpose is null or p_purpose not in ('memory','thumbnail','doodle','avatar')
-     or p_byte_size is null or p_byte_size not between 1 and (case when p_purpose='memory' then 50000000 else 2097152 end)
-     or jsonb_typeof(p_encryption_metadata) is distinct from 'object'
-     or octet_length(p_encryption_metadata::text)>16384 then
-    return jsonb_build_object('ok',false,'error','INVALID_MEDIA');
-  end if;
-  if (p_visibility='private' and (p_couple_id is not null or p_purpose not in ('avatar','doodle')))
-    or (p_visibility='shared' and (p_couple_id is null or p_purpose not in ('memory','thumbnail','doodle'))) then
-    return jsonb_build_object('ok',false,'error','INVALID_SCOPE');
-  end if;
-  perform pg_advisory_xact_lock(712603,3);
-  perform pg_advisory_xact_lock(712603,2);
-  if exists(select 1 from duodle_private.media_deletions where media_id=p_media_id) then
-    return jsonb_build_object('ok',false,'error','MEDIA_UNAVAILABLE');
-  end if;
-  if p_visibility='shared' and not duodle_private.is_active_member(p_couple_id) then
-    return jsonb_build_object('ok',false,'error','ROOM_UNAVAILABLE');
-  end if;
-  k:=u::text||'/'||p_media_id::text||'.enc';
-  select * into existing from public.media_objects where id=p_media_id;
-  if found then
-    if existing.owner_id<>u or existing.bucket_id<>'duodle-media' or existing.object_key<>k
-       or existing.couple_id is distinct from p_couple_id or existing.visibility<>p_visibility
-       or existing.purpose<>p_purpose or existing.byte_size<>p_byte_size
-       or existing.encryption_metadata<>p_encryption_metadata or existing.status='failed' then
-      return jsonb_build_object('ok',false,'error','MEDIA_UNAVAILABLE');
-    end if;
-    return jsonb_build_object('ok',true,'media_id',existing.id,'bucket_id','duodle-media','object_key',k,'status',existing.status);
-  end if;
-  select coalesce(sum(byte_size),0) into used_bytes from public.media_objects;
-  if used_bytes+p_byte_size>8000000000 then return jsonb_build_object('ok',false,'error','STORAGE_QUOTA_EXCEEDED'); end if;
-  insert into public.media_objects(id,owner_id,couple_id,visibility,bucket_id,object_key,purpose,byte_size,encryption_metadata)
-  values(p_media_id,u,p_couple_id,p_visibility,'duodle-media',k,p_purpose,p_byte_size,p_encryption_metadata);
-  return jsonb_build_object('ok',true,'media_id',p_media_id,'bucket_id','duodle-media','object_key',k,'status','pending');
-end $f$;
+-- Keep the old Storage RPCs closed until room keys and queue RPCs are installed.
+revoke execute on function public.reserve_media(uuid,text,text,bigint,jsonb,uuid),
+  public.finalize_media(uuid) from authenticated;
 
 -- Cheap authenticated preflight; service-only claim repeats all checks.
 create function public.b2_upload_target(p_media_id uuid) returns jsonb
@@ -131,45 +89,6 @@ begin
   end if;
   update public.media_objects set b2_file_id=p_file_id,b2_verified_at=coalesce(b2_verified_at,clock_timestamp()) where id=m.id;
   return jsonb_build_object('ok',true);
-end $f$;
-
--- Existing public.finalize_media wrapper is retained; no client-supplied receipt.
-create or replace function duodle_private.finalize_media(p_media_id uuid)
-returns jsonb language plpgsql security definer set search_path='' as $f$
-declare u uuid:=auth.uid(); m public.media_objects%rowtype;
-begin
-  perform pg_advisory_xact_lock(712603,3);
-  if not duodle_private.account_available() then return jsonb_build_object('ok',false,'error','ACCOUNT_UNAVAILABLE'); end if;
-  select * into m from public.media_objects where id=p_media_id and owner_id=u for update;
-  if not found or m.status not in ('pending','ready') or m.b2_file_id is null
-     or m.b2_verified_at is null or m.b2_deleted_at is not null
-     or exists(select 1 from duodle_private.media_deletions where media_id=p_media_id) then
-    return jsonb_build_object('ok',false,'error','MEDIA_UNAVAILABLE');
-  end if;
-  if m.status='ready' then
-    return jsonb_build_object('ok',true,'media_id',m.id,'bucket_id',m.bucket_id,'object_key',m.object_key,'status','ready');
-  end if;
-  if m.visibility='shared' and not duodle_private.is_active_member(m.couple_id) then
-    return jsonb_build_object('ok',false,'error','ROOM_UNAVAILABLE');
-  end if;
-  if not exists(select 1 from public.media_key_envelopes e join public.device_keys k on k.id=e.recipient_key_id
-   where e.media_id=m.id and e.payload_generation=m.payload_generation and k.user_id=u and k.revoked_at is null) then
-    return jsonb_build_object('ok',false,'error','OWNER_ENVELOPE_REQUIRED');
-  end if;
-  if m.visibility='shared' and not exists(select 1 from public.media_key_envelopes e join public.device_keys k on k.id=e.recipient_key_id
-    join public.couple_members b on b.user_id=k.user_id and b.couple_id=m.couple_id and b.left_at is null
-    where e.media_id=m.id and e.payload_generation=m.payload_generation and k.user_id<>u and k.revoked_at is null
-      and not exists(select 1 from duodle_private.account_deletions where user_id=k.user_id)) then
-    return jsonb_build_object('ok',false,'error','PARTNER_ENVELOPE_REQUIRED');
-  end if;
-  update public.media_objects set status='ready' where id=m.id;
-  if m.visibility='shared' then
-    insert into public.media_access_grants(media_id,granted_to,pairing_id)
-      select m.id,b.user_id,m.couple_id from public.couple_members b
-        where b.couple_id=m.couple_id and b.user_id<>u and b.left_at is null
-      on conflict do nothing;
-  end if;
-  return jsonb_build_object('ok',true,'media_id',m.id,'bucket_id',m.bucket_id,'object_key',m.object_key,'status','ready');
 end $f$;
 
 -- User-scoped authorization honors original E2EE grant/revocation rules.

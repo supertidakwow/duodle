@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/data/errors.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
@@ -185,7 +186,7 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
   /// Called once on init and again for "Buat kode baru" (expiry → regenerate).
   Future<void> _create() async {
     if (ref.read(connectionProvider) == NetworkStatus.offline) {
-      setState(() => _error = 'Hubungkan perangkat ke internet untuk pairing.');
+      NoticeStrip.show(context, NetworkStatus.offline.label);
       return;
     }
     setState(() {
@@ -250,14 +251,9 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
   Future<void> _copy(String code, {required bool forShare}) async {
     await Clipboard.setData(ClipboardData(text: code));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          forShare
-              ? 'Kode disalin — kirim ke pasanganmu lewat aplikasi lain.'
-              : 'Kode disalin.',
-        ),
-      ),
+    NoticeStrip.show(
+      context,
+      forShare ? 'Kode disalin. Kirim ke pasanganmu.' : 'Kode disalin.',
     );
   }
 
@@ -378,40 +374,7 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
     );
   }
 
-  Widget _waitingCard() {
-    final offline = ref.watch(connectionProvider).unavailable;
-    return PaperCard(
-      variant: PaperCardVariant.note,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            offline ? Icons.wifi_off_outlined : Icons.sync_outlined,
-            size: 20,
-            color: offline ? DuodleTheme.warning : DuodleTheme.primary,
-          ),
-          const SizedBox(width: DuodleTheme.m),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Menghubungkan ruang bersama…',
-                    style: DuodleTheme.title),
-                const SizedBox(height: DuodleTheme.xs),
-                Text(
-                  offline
-                      ? 'Menunggu jaringan. Kami cek otomatis begitu koneksi '
-                          'kembali.'
-                      : 'Sebentar ya, kami mencocokkan kodenya.',
-                  style: DuodleTheme.caption,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _waitingCard() => Text('Menunggu pasangan bergabung…', style: DuodleTheme.caption);
 
   Widget _connectingCard() => _progressCard('Ruang kalian siap…');
 
@@ -498,7 +461,6 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
   bool _checking = false;
   String? _error;
   bool _expired = false;
-  bool _offlineNotice = false;
 
   @override
   void dispose() {
@@ -512,14 +474,12 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
       setState(() {
         _error = 'Kode pairing harus 6 karakter.';
         _expired = false;
-        _offlineNotice = false;
       });
       return;
     }
     if (ref.read(connectionProvider) == NetworkStatus.offline) {
-      // Nothing left the device: say so plainly and keep the input.
+      NoticeStrip.show(context, NetworkStatus.offline.label);
       setState(() {
-        _offlineNotice = true;
         _error = null;
         _expired = false;
       });
@@ -529,7 +489,6 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
       _checking = true;
       _error = null;
       _expired = false;
-      _offlineNotice = false;
     });
     try {
       final preview = await ref.read(backendProvider).previewInvite(code);
@@ -610,15 +569,6 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
                 ),
                 onFieldSubmitted: (_) => _submit(),
               ),
-              if (_offlineNotice) ...[
-                const SizedBox(height: DuodleTheme.m),
-                _Notice(
-                  icon: Icons.wifi_off_outlined,
-                  tone: DuodleTheme.warning,
-                  title: 'Tidak ada koneksi',
-                  message: 'Menunggu jaringan. Kode belum dikirim.',
-                ),
-              ],
               if (_error != null) ...[
                 const SizedBox(height: DuodleTheme.m),
                 _Notice(
@@ -676,7 +626,7 @@ class _PairingConfirmScreenState extends ConsumerState<PairingConfirmScreen> {
 
   Future<void> _accept(String code) async {
     if (ref.read(connectionProvider) == NetworkStatus.offline) {
-      setState(() => _error = 'Hubungkan perangkat ke internet untuk pairing.');
+      NoticeStrip.show(context, NetworkStatus.offline.label);
       return;
     }
     setState(() {

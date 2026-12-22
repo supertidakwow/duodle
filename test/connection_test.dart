@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:duodle/core/network/connection.dart';
-import 'package:duodle/features/home/home_shell.dart';
+import 'package:duodle/shared/widgets/notice_strip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,7 +42,7 @@ void main() {
   });
 
   testWidgets(
-    'Banner mengikuti perubahan koneksi dan pemeriksaan saat aplikasi kembali aktif',
+    'Strip tipis hilang otomatis dan muncul lagi saat koneksi pulih',
     (tester) async {
       final changes = StreamController<List<ConnectivityResult>>();
       final monitor = ConnectionMonitor(
@@ -53,25 +53,68 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [connectionProvider.overrideWith((_) => monitor)],
-          child: const MaterialApp(home: Scaffold(body: OfflineBanner())),
+          child: const MaterialApp(
+            home: NoticeStrip(child: Scaffold(body: Text('Konten'))),
+          ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('Tidak ada jaringan'), findsNothing);
+      expect(find.textContaining('Offline, tidak ada internet'), findsNothing);
+      expect(find.text('Koneksi kembali'), findsNothing);
+      final position = tester.getTopLeft(find.text('Konten'));
+      final offline = find.text('Offline, tidak ada internet');
       changes.add([ConnectivityResult.none]);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Tidak ada jaringan'), findsOneWidget);
+      expect(offline, findsOneWidget);
+      expect(tester.getTopLeft(offline).dy, lessThan(10));
+      expect(tester.getTopLeft(find.text('Konten')), position);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(offline, findsNothing);
+      changes.add([ConnectivityResult.none]);
+      await tester.pumpAndSettle();
+      expect(offline, findsNothing);
       monitor.pause();
       changes.add([ConnectivityResult.mobile]);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Tidak ada jaringan'), findsOneWidget);
+      expect(find.text('Koneksi kembali'), findsNothing);
       monitor.resume();
       await tester.pumpAndSettle();
-      expect(find.textContaining('Tidak ada jaringan'), findsNothing);
+      expect(find.text('Koneksi kembali'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Koneksi kembali'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       expect(changes.hasListener, isFalse);
       unawaited(changes.close());
       await tester.pump();
     },
   );
+
+  testWidgets('Pesan terbaru mengganti pesan sebelumnya di atas navigator', (
+    tester,
+  ) async {
+    final monitor = ConnectionMonitor(() async => [], () async => true);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [connectionProvider.overrideWith((_) => monitor)],
+        child: MaterialApp(
+          builder: (_, child) => NoticeStrip(child: child!),
+          home: const Scaffold(body: Text('Halaman')),
+        ),
+      ),
+    );
+    final page = tester.element(find.text('Halaman'));
+    NoticeStrip.show(page, 'Kode disalin.');
+    await tester.pumpAndSettle();
+    expect(find.text('Kode disalin.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    NoticeStrip.show(page, 'Nama tersimpan.');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Kode disalin.'), findsNothing);
+    expect(find.text('Nama tersimpan.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Nama tersimpan.'), findsNothing);
+  });
 }

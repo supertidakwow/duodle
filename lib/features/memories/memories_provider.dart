@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/models.dart';
+import '../../core/media/b2_upload.dart';
 import '../../core/session/session_controller.dart';
 
 /// F08 / FR-13–FR-15, FR-26: memory timeline. Reads are scoped to the active
@@ -36,6 +38,7 @@ class MemoriesNotifier extends StateNotifier<List<Memory>> {
     String? title,
     String? caption,
     List<Uint8List> photos = const [],
+    bool share = false,
     List<String> tags = const [],
   }) async {
     final session = _ref.read(sessionProvider);
@@ -44,15 +47,19 @@ class MemoriesNotifier extends StateNotifier<List<Memory>> {
     if (user == null || couple == null) {
       throw StateError('Sesi tidak valid.');
     }
-    final memory = await _ref.read(backendProvider).addMemory(
-      author: user,
-      couple: couple,
-      memoryDate: memoryDate,
-      title: title,
-      caption: caption,
-      photos: photos,
-      tags: tags,
-    );
+    final memory = await _ref
+        .read(backendProvider)
+        .addMemory(
+          author: user,
+          couple: couple,
+          memoryDate: memoryDate,
+          title: title,
+          caption: caption,
+          photos: photos,
+          share: share,
+          tags: tags,
+        );
+    if (share) unawaited(_ref.read(uploadQueueProvider)?.drain());
     _refresh();
     return memory;
   }
@@ -64,37 +71,45 @@ class MemoriesNotifier extends StateNotifier<List<Memory>> {
     String? title,
     String? caption,
     List<Uint8List>? photos,
+    bool share = false,
     List<String>? tags,
   }) async {
     final user = _ref.read(sessionProvider).user;
     if (user == null) return;
-    await _ref.read(backendProvider).updateMemory(
-      user: user,
-      memoryId: memoryId,
-      expectedVersion: expectedVersion,
-      memoryDate: memoryDate,
-      title: title,
-      caption: caption,
-      photos: photos,
-      tags: tags,
-    );
+    await _ref
+        .read(backendProvider)
+        .updateMemory(
+          user: user,
+          memoryId: memoryId,
+          expectedVersion: expectedVersion,
+          memoryDate: memoryDate,
+          title: title,
+          caption: caption,
+          photos: photos,
+          share: share,
+          tags: tags,
+        );
+    if (share) unawaited(_ref.read(uploadQueueProvider)?.drain());
     _refresh();
   }
 
   Future<void> delete(String memoryId) async {
     final user = _ref.read(sessionProvider).user;
     if (user == null) return;
-    await _ref.read(backendProvider).deleteMemory(user: user, memoryId: memoryId);
+    await _ref
+        .read(backendProvider)
+        .deleteMemory(user: user, memoryId: memoryId);
     _refresh();
   }
 
   void refresh() => _refresh();
 }
 
-final memoriesProvider =
-    StateNotifierProvider<MemoriesNotifier, List<Memory>>((ref) {
-      return MemoriesNotifier(ref);
-    });
+final memoriesProvider = StateNotifierProvider<MemoriesNotifier, List<Memory>>((
+  ref,
+) {
+  return MemoriesNotifier(ref);
+});
 
 final memoryByIdProvider = Provider.family<Memory?, String>((ref, id) {
   for (final m in ref.watch(memoriesProvider)) {

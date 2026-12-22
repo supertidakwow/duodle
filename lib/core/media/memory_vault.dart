@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:krippgc_flutter/krippgc_flutter.dart' as krip;
 import 'package:path_provider/path_provider.dart';
@@ -11,6 +12,13 @@ import 'package:synchronized/synchronized.dart';
 import '../data/errors.dart';
 import '../data/models.dart';
 import 'media_engines.dart';
+
+typedef UploadJob = ({String id, String digest});
+typedef UploadPayload = ({
+  Uint8List ciphertext,
+  Uint8List owner,
+  Uint8List partner,
+});
 
 /// Satu berkas per kenangan. Panjang envelope (u32 BE), KPGE, lalu KPGF.
 /// Isi KPGF adalah satu baris JSON diikuti byte foto sesuai urutan panjangnya.
@@ -147,9 +155,10 @@ class MemoryVault {
 
   static final _lock = Lock();
 
-  Future<void> write(Memory m) => _lock.synchronized(() => _write(m));
+  Future<void> write(Memory m, {bool share = false}) =>
+      _lock.synchronized(() => _write(m, share));
 
-  Future<void> _write(Memory m) async {
+  Future<void> _write(Memory m, bool share) async {
     if (m.authorId != user || m.coupleId != room || m.photos.length > 10) {
       throw StateError('Kenangan tidak sesuai ruang.');
     }
@@ -201,10 +210,110 @@ class MemoryVault {
           } finally {
             await out.close();
           }
+          // Penanda dibuat sebelum rename. Setelah crash hanya versi yang cocok dikirim.
+          if (share) {
+            if (await payload.length() > 50000000) {
+              throw ValidationException(
+                'UPLOAD_SIZE',
+                'Kenangan melebihi 50 MB. Kurangi foto atau simpan di HP saja.',
+              );
+            }
+            await _marker(folder, (
+              id: m.id,
+              digest: sha256.convert(envelope).toString(),
+            )).create();
+          }
           await output.rename(target.path);
         } finally {
           await stage.delete(recursive: true);
         }
+      });
+    });
+  }
+
+  File _marker(Directory dir, UploadJob job) =>
+      File.fromUri(dir.uri.resolve('${job.id}.${job.digest}.upload'));
+
+  Future<Uint8List> _owner(File file) async {
+    final input = await file.open();
+    try {
+      final header = await input.read(4);
+      if (header.length != 4) throw const FormatException();
+      final size = ByteData.sublistView(header).getUint32(0);
+      if (size == 0 || size > 65536 || size + 4 > await file.length()) {
+        throw const FormatException();
+      }
+      final bytes = await input.read(size);
+      if (bytes.length != size) throw const FormatException();
+      return bytes;
+    } finally {
+      await input.close();
+    }
+  }
+
+  Future<bool> _current(Directory folder, UploadJob job) async {
+    final file = _record(folder, job.id);
+    return await file.exists() &&
+        sha256.convert(await _owner(file)).toString() == job.digest;
+  }
+
+  Future<bool> current(UploadJob job) =>
+      _lock.synchronized(() async => _current(await _folder(), job));
+
+  Future<List<UploadJob>> pending() => _lock.synchronized(() async {
+    final folder = await _folder();
+    final result = <UploadJob>[];
+    final pattern = RegExp(r'^([a-zA-Z0-9_-]+)\.([a-f0-9]{64})\.upload$');
+    await for (final entry in folder.list(followLinks: false)) {
+      if (entry is! File) continue;
+      final match = pattern.firstMatch(entry.uri.pathSegments.last);
+      if (match == null) continue;
+      final job = (id: match[1]!, digest: match[2]!);
+      try {
+        if (!await _current(folder, job)) {
+          await entry.delete();
+          continue;
+        }
+      } on FormatException {
+        // Biarkan pekerja melaporkan file rusak tanpa menghalangi file lain.
+      }
+      result.add(job);
+    }
+    return result..sort((a, b) => a.id.compareTo(b.id));
+  });
+
+  Future<void> complete(UploadJob job) => _lock.synchronized(() async {
+    final file = _marker(await _folder(), job);
+    if (await file.exists()) await file.delete();
+  });
+
+  Future<UploadPayload> prepareUpload(
+    UploadJob job,
+    Uint8List recipient,
+  ) async {
+    final folder = await _folder();
+    return _temporary((dir) async {
+      final payload = File.fromUri(dir.uri.resolve('upload.kpgf'));
+      final owner = await _lock.synchronized(() async {
+        final file = _record(folder, job.id);
+        if (!await _current(folder, job)) throw StateError('Versi berubah.');
+        final envelope = await _owner(file);
+        await file.openRead(4 + envelope.length).pipe(payload.openWrite());
+        return envelope;
+      });
+      return _withIdentity(folder, (api, password, identity, publicKey) async {
+        final partner = await krip.rewrap(
+          payloadPath: payload.path,
+          envelope: owner,
+          encryptedIdentity: identity,
+          password: password,
+          recipient: recipient,
+        );
+        return (
+          ciphertext: await payload.readAsBytes(),
+          owner: owner,
+          partner: partner,
+        );
       });
     });
   }
@@ -227,16 +336,7 @@ class MemoryVault {
           try {
             result.add(
               await _temporary((dir) async {
-                final input = await file.open();
-                late final Uint8List envelope;
-                try {
-                  final size = ByteData.sublistView(await input.read(4))
-                      .getUint32(0);
-                  if (size > 65536 || size == 0) throw const FormatException();
-                  envelope = await input.read(size);
-                } finally {
-                  await input.close();
-                }
+                final envelope = await _owner(file);
                 final payload = File.fromUri(dir.uri.resolve('journal.kpgf'));
                 await file
                     .openRead(4 + envelope.length)

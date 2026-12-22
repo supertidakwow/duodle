@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/config/feature_flags.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
@@ -322,9 +323,7 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal menyimpan coretan. Coba lagi.')),
-      );
+      NoticeStrip.show(context, 'Gagal menyimpan coretan. Coba lagi.');
       return;
     }
     if (!mounted) return;
@@ -1160,9 +1159,7 @@ class DoodleDetailScreen extends ConsumerWidget {
       await ref.read(doodlesProvider.notifier).delete(doodle.id);
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal menghapus coretan. Coba lagi.')),
-      );
+      NoticeStrip.show(context, 'Gagal menghapus coretan. Coba lagi.');
       return;
     }
     if (!context.mounted) return;

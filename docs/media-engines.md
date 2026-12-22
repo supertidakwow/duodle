@@ -111,6 +111,36 @@ await engines.open(
 
 Duodle memakai connectivity_plus untuk memantau jaringan perangkat. Saat jaringan tersedia, aplikasi memeriksa endpoint /auth/v1/health proyek Supabase dengan batas waktu lima detik. Pemeriksaan tidak membawa foto, identitas kriptografi, atau token sesi. Status ini menunjukkan koneksi perangkat ke layanan Duodle. Aplikasi tidak memublikasikan kehadiran pengguna kepada pasangan.
 
-Pemeriksaan berjalan saat jaringan berubah, saat aplikasi kembali aktif, dan setiap 60 detik saat online atau 15 detik saat koneksi bermasalah. Pengguna juga dapat mengetuk **Koneksi Duodle** di Pengaturan.
+Pemeriksaan berjalan saat jaringan berubah, saat aplikasi kembali aktif, dan setiap 60 detik saat online atau 15 detik saat koneksi bermasalah. Perubahan koneksi tampil selama tiga detik di bagian atas layar tanpa menggeser konten.
 
-Dalam sesi aktif dengan identitas lokal, membuka dan menyimpan kenangan tidak memerlukan koneksi. Masuk kembali, memuat keanggotaan ruang saat aplikasi dimulai, pemeriksaan kunci pertama, pairing, pencadangan dan pemulihan identitas memerlukan akses server. Koneksi pulih tidak memicu unggahan kenangan.
+Dalam sesi aktif dengan identitas lokal, membuka dan menyimpan kenangan tidak memerlukan koneksi. Masuk kembali, memuat keanggotaan ruang saat aplikasi dimulai, pemeriksaan kunci pertama, pairing, pencadangan dan pemulihan identitas memerlukan akses server. Saat koneksi pulih, Duodle memeriksa antrean akun dan ruang aktif.
+
+## Antrean Backblaze B2
+
+### Cara mencoba
+
+1. Saat online, lakukan pairing dan bagikan kunci publik di kedua HP. Cocokkan sidik kunci pasangan lewat kanal tepercaya. Identitas di HP pengirim harus sudah tersedia sebelum pengujian offline.
+2. Putuskan internet di tengah sesi, buka **Tambah Kenangan**, pilih foto, centang **Unggah untuk pasangan**, lalu simpan. Foto dan catatan masuk dalam satu payload terenkripsi. Jika tidak dicentang, versi ini hanya disimpan di HP.
+3. Sambungkan internet. Jika aplikasi sempat ditutup, buka kembali dengan akun dan ruang yang sama. Pekerja antrean berjalan di proses aplikasi. Tidak ada layanan Android yang terus bekerja setelah proses dihentikan.
+4. Setelah server mengonfirmasi status `ready`, strip atas menampilkan **Unggahan selesai** dan penanda antrean dihapus. File lokal tetap ada. Cek baris `media_objects`, dua envelope dan satu versi objek di B2. Pembacaan otomatis di HP pasangan belum tersedia.
+
+Penanda kosong `<id>.<hash-envelope>.upload` berada di folder privat akun dan ruang. Penanda dibuat sebelum penggantian atomik file .memory. Hanya versi dengan hash sesuai yang diproses. Menghapus atau menyimpan ulang kenangan membatalkan versi lama yang masih menunggu. Centang ulang saat menyimpan perubahan untuk mengirim versi baru. Versi yang sudah dikirim atau sedang diproses server dapat tetap ada di B2. Penghapusan jarak jauh belum terhubung. Reservasi yang terputus sebelum finalisasi dapat tetap memakai kuota.
+
+Antrean memproses satu file sekali jalan dan memeriksa kembali sesi, versi dan kunci pasangan. Saat jaringan pulih, antrean mencoba lagi. Jika layanan masih gagal, jeda bertahap 5, 15, 30, 60, 120 lalu 300 detik. KripPGC memverifikasi KPGF dan membuat KPGE untuk pasangan. Supabase menyimpan dua envelope, ukuran dan hash. Hanya KPGF yang dikirim ke bucket privat. ID reservasi tetap untuk versi yang sama. Jika konfirmasi B2 hilang, gateway menunggu masa klaim lima menit lalu mencari objek berdasarkan nama dan memeriksa ukuran, SHA-1 B2 dan metadata SHA-256 sebelum mengulang unggahan.
+
+### Konfigurasi server
+
+- Terapkan migrasi dalam urutan waktu. Proyek B2 baru tidak perlu membuat bucket Supabase Storage. Jika salah satu bucket lama masih ada, migrasi media memeriksa kedua bucket privat `duodle-personal` dan `duodle-shared` dengan batas 2 MiB dan MIME `application/octet-stream`. Migrasi B2 memblokir akses langsung ke Supabase Storage untuk bucket Duodle.
+- Migrasi `20261215090000_e2ee_revision.sql` dan `20261217220000_b2_gateway.sql` hanya berlaku pada basis media kosong. Jika sudah ada media, hentikan migrasi dan siapkan pemindahan objek terenkripsi beserta ID versi. Jangan menghapus data untuk melewati pemeriksaan ini. Jika `room_keys` sudah diterapkan, tinjau urutan migrasi yang tertinggal sebelum deployment. Finalisasi B2 di repo ini memakai identitas per ruang dari `20261222000000_room_keys.sql`. Terapkan juga `20261223000000_upload_queue.sql` sebelum mengaktifkan klien.
+- Buat bucket B2 privat. Simpan **B2_BUCKET_ID**, **B2_KEY_ID**, dan **B2_APPLICATION_KEY** di Edge Function Secrets Supabase. Gunakan application key khusus bucket dengan izin upload dan daftar file untuk rekonsiliasi. Jangan meletakkan rahasia di Flutter. Fungsi memakai SUPABASE_URL, SUPABASE_ANON_KEY dan SUPABASE_SERVICE_ROLE_KEY dari lingkungan server.
+- Deploy dengan `supabase functions deploy b2-upload` ke proyek yang dituju. Gateway memvalidasi sesi lewat Auth, meminta klaim layanan, meneruskan ciphertext ke B2, dan menyimpan bukti unggahan. Batas SQL 50.000.000 byte per kenangan. Periksa juga batas body dan waktu eksekusi gateway di deployment.
+- RPC penghapusan media lama dan penghapusan akun yang masih memiliki reservasi atau file B2 mengembalikan `B2_DELETE_REQUIRED` sebelum mengubah data. Pekerja penghapusan versi B2 belum tersedia. Akun tanpa media tetap bisa dihapus.
+
+### Pengujian lokal
+
+```sh
+flutter test test/upload_queue_test.dart integration/upload_test.dart
+deno test --allow-env supabase/functions/b2-upload/gateway_test.ts
+```
+
+Pengujian gateway memakai respons simulasi tanpa menghubungi B2.

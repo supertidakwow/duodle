@@ -11,8 +11,8 @@ import '../config/supabase_env.dart';
 enum NetworkStatus {
   checking('Memeriksa koneksi…'),
   online('Online'),
-  offline('Tidak ada jaringan.'),
-  unreachable('Server Duodle belum terjangkau.');
+  offline('Offline, tidak ada internet'),
+  unreachable('Server Duodle tidak terjangkau');
 
   const NetworkStatus(this.label);
   final String label;

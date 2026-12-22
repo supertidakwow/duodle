@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../shared/widgets/notice_strip.dart';
 import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/widgets/confirmation_dialog.dart';
@@ -88,17 +89,8 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
         .read(moodsProvider.notifier)
         .setMood(mood, _noteController.text.trim());
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    // Commit path: pop directly, the dirty guard does not apply.
+    if (offline) NoticeStrip.show(context, 'Mood tersimpan selama sesi ini.');
     Navigator.pop(context);
-    // Success needs no snackbar: the home mood card visibly updates and the
-    if (offline) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Mood tersimpan selama sesi ini.'),
-        ),
-      );
-    }
   }
 
   Future<void> _delete() async {
@@ -106,12 +98,8 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
     setState(() => _busy = true);
     await ref.read(moodsProvider.notifier).deleteOwn();
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+    NoticeStrip.show(context, 'Mood hari ini dihapus.');
     Navigator.pop(context);
-    // Deletion is invisible elsewhere on screen (the card resets to "Belum
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Mood hari ini dihapus.')),
-    );
   }
 
   @override
