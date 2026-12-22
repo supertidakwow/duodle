@@ -9,7 +9,7 @@ Future<void> main(List<String> args) async {
     return;
   }
   final root = Directory.current;
-  for (final repo in ['kompak-engine', 'krippgc']) {
+  for (final repo in ['kompak', 'krippqc']) {
     final dir = Directory('../$repo/bindings/flutter/rust');
     if (!File.fromUri(dir.uri.resolve('Cargo.toml')).existsSync()) {
       throw StateError('Jalankan dari duodle dan periksa lokasi $repo.');
