@@ -75,7 +75,8 @@ Deno.test("B2 receipt, reconciliation and replay use one upload", async () => {
           check(headers.get("Authorization") === "upload");
           check(headers.get("X-Bz-File-Name") === key);
           check(
-            new Uint8Array(init?.body as ArrayBuffer).join() === body.join(),
+            new Uint8Array(await new Response(init?.body).arrayBuffer())
+              .join() === body.join(),
           );
           receipt = {
             fileName: key,

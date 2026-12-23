@@ -502,6 +502,16 @@
       "import_map": "./functions/send-notification/deno.json",
       "entrypoint": "./functions/send-notification/index.ts"
     },
+    "b2-upload": {
+      "enabled": true,
+      "verify_jwt": false,
+      "entrypoint": "./functions/b2-upload/index.ts"
+    },
+    "b2-download": {
+      "enabled": true,
+      "verify_jwt": false,
+      "entrypoint": "./functions/b2-download/index.ts"
+    },
     "delete-media": {
       "enabled": true,
       "verify_jwt": false,

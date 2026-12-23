@@ -60,12 +60,14 @@ create function storage.foldername(text) returns text[] language sql as $$ selec
 insert into couples(id,status) values ('${r}','active');
 insert into couple_members(couple_id,user_id,slot) values ('${r}','${a}',1), ('${r}','${b}',2);
 set role authenticated;`);
-  const pk = fs.readFileSync("packages/krippqc/tests/vectors/public.kpgp").toString(
-    "base64",
-  );
-  const env = fs.readFileSync("packages/krippqc/tests/vectors/key.kpge").toString(
-    "base64",
-  );
+  const pk = fs.readFileSync("packages/krippqc/tests/vectors/public.kpgp")
+    .toString(
+      "base64",
+    );
+  const env = fs.readFileSync("packages/krippqc/tests/vectors/key.kpge")
+    .toString(
+      "base64",
+    );
   for (const id of [b, a]) {
     await db.exec("set app.uid='" + id + "'");
     await db.query("insert into room_public_keys values($1,$2,$3)", [
@@ -108,9 +110,19 @@ set role authenticated;`);
   assert.equal((await rpc("finalize_media", [m])).ok, false);
   const lease = () => rpc("b2_upload_lease", [m, a, 92, "b".repeat(40), sha]);
   await assert.rejects(lease());
+  await assert.rejects(rpc("b2_begin_account_deletion", [a, a]));
+  await assert.rejects(rpc("b2_begin_delete", [m, a]));
   await db.exec("set role service_role");
   assert.equal((await lease()).ok, true);
   assert.equal((await lease()).ok, false);
+  assert.equal(
+    (await rpc("b2_begin_account_deletion", [a, a])).error,
+    "UPLOAD_RECONCILIATION_REQUIRED",
+  );
+  assert.equal(
+    (await rpc("b2_begin_delete", [m, a])).error,
+    "UPLOAD_RECONCILIATION_REQUIRED",
+  );
   await db.exec(
     "reset role;update media_objects set b2_upload_started_at=now()-interval '10 minutes';set role service_role",
   );
@@ -158,10 +170,22 @@ set role authenticated;`);
     "ready",
   );
   await db.exec("set role service_role");
+  assert.equal((await rpc("b2_begin_delete", [m, b])).ok, false);
+  assert.equal(
+    (await rpc("b2_begin_account_deletion", [a, b])).error,
+    "REAUTH_REQUIRED",
+  );
+  assert.equal((await rpc("b2_begin_account_deletion", [a, a])).ok, true);
+  assert.equal((await rpc("account_deletion_batch", [a])).items[0].media_id, m);
+  assert.equal(
+    (await rpc("check_account_deletion", [a])).error,
+    "MEDIA_REMAINING",
+  );
   assert.equal((await rpc("b2_begin_delete", [m, a])).file_id, "testfile");
   assert.equal((await rpc("b2_confirm_delete", [m, a, "wrong"])).ok, false);
   assert.equal((await rpc("b2_confirm_delete", [m, a, "testfile"])).ok, true);
-  assert.equal((await rpc("begin_account_deletion", [a, a])).ok, true);
+  assert.equal((await rpc("b2_begin_delete", [m, a])).already_deleted, true);
+  assert.equal((await rpc("account_deletion_batch", [a])).items.length, 0);
   assert.equal((await rpc("check_account_deletion", [a])).ok, true);
   console.log("PASS");
 } catch (e) {

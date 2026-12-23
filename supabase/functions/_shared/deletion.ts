@@ -1,3 +1,4 @@
+import { authorizeB2, deleteVersion } from './b2.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 export class HttpError extends Error {
@@ -47,7 +48,7 @@ async function authenticate(req: Request) {
   if (!uuid(sessionId)) throw new HttpError(401, 'INVALID_SESSION');
   return { admin, userId: data.user.id, sessionId };
 }
-export type Context = Awaited<ReturnType<typeof authenticate>>;
+export type Context = Awaited<ReturnType<typeof authenticate>> & { b2?: Awaited<ReturnType<typeof authorizeB2>> };
 export async function rpc(ctx: Context, name: string, args: Record<string, unknown>) {
   const { data, error } = await ctx.admin.rpc(name, args);
   if (error || !data || typeof data !== 'object') throw new HttpError(503, 'DATABASE_RETRY');
@@ -58,14 +59,24 @@ export async function rpc(ctx: Context, name: string, args: Record<string, unkno
   }
   return data;
 }
-export async function removeMedia(ctx: Context, item: { media_id: unknown; bucket_id: unknown; object_key: unknown }) {
-  const { media_id, bucket_id, object_key } = item;
-  if (!uuid(media_id) || (bucket_id !== 'duodle-personal' && bucket_id !== 'duodle-shared') || typeof object_key !== 'string') throw new HttpError(500, 'INVALID_MEDIA_METADATA');
-  const parts = object_key.split('/');
-  const ownerMatches = bucket_id === 'duodle-personal' ? parts.length === 3 && parts[0] === ctx.userId : parts.length === 4 && uuid(parts[0]) && parts[1] === ctx.userId;
-  if (!ownerMatches || parts.at(-1) !== `${media_id}.bin` || !['avatars','memories','thumbnails','doodles'].includes(parts.at(-2) ?? '')) throw new HttpError(409, 'INVALID_MEDIA_PATH');
-  // Physical deletion through Storage API; never directly delete storage.objects rows.
-  const { error } = await ctx.admin.storage.from(bucket_id).remove([object_key]);
-  if (error) throw new HttpError(503, 'STORAGE_RETRY');
-  await rpc(ctx, 'finish_media_deletion', { p_user_id: ctx.userId, p_media_id: media_id });
+export async function removeMedia(ctx: Context, mediaId: unknown) {
+  if (!uuid(mediaId)) throw new HttpError(400, 'INVALID_MEDIA_ID');
+  const args = { p_actor: ctx.userId, p_media_id: mediaId.toLowerCase() };
+  const item = await rpc(ctx, 'b2_begin_delete', args);
+  if (item.already_deleted) return;
+  const { object_key, file_id } = item;
+  if (item.bucket_id !== 'duodle-media' || object_key !== `${ctx.userId}/${args.p_media_id}.enc`) {
+    throw new HttpError(409, 'INVALID_MEDIA_PATH');
+  }
+  // Only reservations that never started an upload can have a null version here.
+  if (file_id !== null) {
+    if (typeof file_id !== 'string' || !file_id) throw new HttpError(409, 'INVALID_MEDIA_VERSION');
+    try {
+      ctx.b2 ??= await authorizeB2();
+      await deleteVersion(ctx.b2, object_key, file_id);
+    } catch {
+      throw new HttpError(503, 'B2_DELETE_RETRY');
+    }
+  }
+  await rpc(ctx, 'b2_confirm_delete', { ...args, p_file_id: file_id });
 }

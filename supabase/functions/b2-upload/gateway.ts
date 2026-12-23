@@ -1,37 +1,4 @@
-// B2 credentials and bucket-wide upload tokens never leave the gateway.
-function env(key: string) {
-  const value = Deno.env.get(key);
-  if (!value) throw Error("missing configuration");
-  return value;
-}
-
-async function json(
-  url: string,
-  authorization: string,
-  data?: unknown,
-  apiKey?: string,
-) {
-  const response = await fetch(url, {
-    method: data ? "POST" : "GET",
-    redirect: "error",
-    signal: AbortSignal.timeout(12000),
-    headers: {
-      Authorization: authorization,
-      "Content-Type": "application/json",
-      ...(apiKey ? { apikey: apiKey } : {}),
-    },
-    body: data ? JSON.stringify(data) : undefined,
-  });
-  if (!response.ok) throw Error("upstream failure");
-  return await response.json();
-}
-
-async function digest(alg: string, bytes: ArrayBuffer) {
-  return Array.from(
-    new Uint8Array(await crypto.subtle.digest(alg, bytes)),
-    (b) => b.toString(16).padStart(2, "0"),
-  ).join("");
-}
+import { authorizeB2, digest, env, json, verifiedUser } from "../_shared/b2.ts";
 
 export async function upload(req: Request): Promise<Response> {
   const fail = (status: number) => Response.json({ ok: false }, { status });
@@ -48,8 +15,8 @@ export async function upload(req: Request): Promise<Response> {
     const url = env("SUPABASE_URL");
     const pub = env("SUPABASE_ANON_KEY");
     const service = env("SUPABASE_SERVICE_ROLE_KEY");
-    const user = await json(url + "/auth/v1/user", token, undefined, pub);
-    if (!user.id) return fail(401);
+    const user = await verifiedUser(url, token, pub);
+    if (!user?.id) return fail(401);
     const rpc = url + "/rest/v1/rpc/";
     const target = await json(rpc + "b2_upload_target", token, {
       p_media_id: mediaId,
@@ -81,14 +48,9 @@ export async function upload(req: Request): Promise<Response> {
     if (lease.recorded) return done();
     const name = lease.object_key;
     if (name !== user.id + "/" + mediaId + ".enc") return fail(409);
-    const bucketId = env("B2_BUCKET_ID");
-    const auth = await json(
-      "https://api.backblazeb2.com/b2api/v3/b2_authorize_account",
-      "Basic " + btoa(env("B2_KEY_ID") + ":" + env("B2_APPLICATION_KEY")),
-    );
-    const api = auth.apiInfo.storageApi.apiUrl + "/b2api/v3/";
+    const { bucketId, api, token: b2Token } = await authorizeB2();
     const b2 = (method: string, args: object) =>
-      json(api + method, auth.authorizationToken, { bucketId, ...args });
+      json(api + method, b2Token, { bucketId, ...args });
     let receipt;
     if (lease.reconcile) {
       const listed = await b2("b2_list_file_names", {
