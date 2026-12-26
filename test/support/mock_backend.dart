@@ -29,6 +29,8 @@ class MockBackend implements DuodleBackend {
   final Map<String, CalendarEvent> _events = {};
   final Map<String, BucketItem> _bucket = {};
   final Map<String, Doodle> _doodles = {};
+  final Map<String, Map<String, LiveLocation>> _liveLocations = {};
+  final Map<String, StreamController<List<LiveLocation>>> _locationStreams = {};
 
   /// FR-29 / SC-17: per-account preference flags.
   @override
@@ -842,9 +844,65 @@ class MockBackend implements DuodleBackend {
     _events.removeWhere((_, e) => e.coupleId == couple.id);
     _bucket.removeWhere((_, b) => b.coupleId == couple.id);
     _doodles.removeWhere((_, d) => d.coupleId == couple.id);
+    _liveLocations.remove(couple.id);
+    _emitLocations(couple.id);
     for (final invite in _invites.values) {
       if (owners.contains(invite.creatorId)) invite.revoked = true;
     }
+  }
+
+  // ── F18: live locations (in-memory mock) ───────────────────────────────────
+
+  StreamController<List<LiveLocation>> _locationController(String coupleId) =>
+      _locationStreams.putIfAbsent(
+        coupleId,
+        () => StreamController<List<LiveLocation>>.broadcast(),
+      );
+
+  List<LiveLocation> _snapshotLocations(String coupleId) =>
+      (_liveLocations[coupleId]?.values ?? const <LiveLocation>[])
+          .where((l) => l.isSharing)
+          .toList(growable: false);
+
+  void _emitLocations(String coupleId) {
+    final controller = _locationStreams[coupleId];
+    if (controller != null && !controller.isClosed) {
+      controller.add(_snapshotLocations(coupleId));
+    }
+  }
+
+  @override
+  Future<List<LiveLocation>> fetchLiveLocations(String coupleId) async =>
+      _snapshotLocations(coupleId);
+
+  @override
+  Future<void> upsertLiveLocation(LiveLocation location) async {
+    final map = _liveLocations.putIfAbsent(location.coupleId, () => {});
+    map[location.userId] = location;
+    _emitLocations(location.coupleId);
+  }
+
+  @override
+  Future<void> clearLiveLocation({
+    required String coupleId,
+    required String userId,
+  }) async {
+    _liveLocations[coupleId]?.remove(userId);
+    _emitLocations(coupleId);
+  }
+
+  @override
+  Stream<List<LiveLocation>> watchLiveLocations(String coupleId) {
+    final controller = _locationController(coupleId);
+    return Stream<List<LiveLocation>>.multi((sink) {
+      sink.add(_snapshotLocations(coupleId));
+      final sub = controller.stream.listen(
+        sink.add,
+        onError: sink.addError,
+        onDone: sink.close,
+      );
+      sink.onCancel = sub.cancel;
+    });
   }
 
   /// FR-06: idempotent deletion request; job runs in the background.

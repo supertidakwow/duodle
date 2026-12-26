@@ -49,7 +49,7 @@ Metrik ini adalah target, bukan hasil riset atau jaminan performa. Pilot dua ora
 
 - **Private by default:** tidak ada pencarian akun publik, feed publik, atau berbagi data tanpa persetujuan.
 - **Doodle as interaction:** coretan, ekspresi dan surat adalah tindakan nyata, bukan dekorasi semata.
-- **Gentle engagement:** notifikasi bisa dimatikan; tidak ada skor hubungan, read-receipt wajib, lokasi real-time, atau hukuman streak.
+- **Gentle engagement:** notifikasi bisa dimatikan; berbagi lokasi langsung (real-time) bersifat opt-in (mati secara default, notifikasi latar belakang persisten, bisa dihentikan kapan saja); tidak ada skor hubungan, read-receipt wajib, pelacakan tersembunyi, atau hukuman streak.
 - **Readable first:** judul bergaya tulisan tangan; isi menggunakan font yang mudah dibaca. Tekstur tidak mengurangi kontras.
 - **Android-first:** dukung tombol kembali, ukuran teks sistem, aksesibilitas, izin tepat waktu dan widget opsional.
 
@@ -78,9 +78,9 @@ P0 = wajib MVP; P1 = target v1.0; P2 = backlog, bukan komitmen delapan minggu. I
 | F15 | Question of the Day | P2 | Jawaban masing-masing baru terlihat ketika keduanya menjawab |
 | F16 | Virtual pet, house, garden | P2 | Konsep interaksi bersama akan diuji terpisah |
 | F17 | End-to-end encryption | P2 | Desain kriptografi, recovery, multi-device dan audit harus dirancang sebelum klaim E2EE |
-| F18 | Tempat bersama (manual) | P2 / flag off | Bagikan tempat dengan nama/link Maps, simpan favorit, buka Maps; tidak ada tracking. |
+| F18 | Lokasi langsung (real-time, opt-in) | P1 | Berbagi lokasi real-time secara opt-in (mati secara default) memakai Android foreground service dengan notifikasi persisten dan tombol Hentikan, menampilkan jarak dan arah pasangan, buka di Maps, tanpa riwayat perjalanan. |
 
-**Di luar scope v1.0:** iOS/web, chat umum, voice/video call, public profile, monetisasi, lokasi live, tracking aktivitas pasangan, AI relationship scoring, marketplace, dan multiplayer lebih dari dua orang.
+**Di luar scope v1.0:** iOS/web, chat umum, voice/video call, public profile, monetisasi, pelacakan lokasi tersembunyi/tanpa persetujuan, tracking aktivitas pasangan, AI relationship scoring, marketplace, dan multiplayer lebih dari dua orang.
 
 ## 7. User journey & screen inventory
 
@@ -140,7 +140,7 @@ flowchart TD
 - Kenangan: + selalu memilih sumber; kamera menerima foto ke draft (tidak otomatis upload), galeri menggunakan Android Photo Picker, catatan boleh tanpa foto. Kalender tetap di Kenangan dengan dua filter Timeline/Kalender; indikator mood/anniversary informatif, foto menuju detail, agenda menuju editor. Tambah agenda wajib terlihat.
 - Kita: pemilik Bucket List, tanggal hubungan, profil dan pintu masuk Pengaturan. Profil hanya pengaturan identitas/password/logout; Settings memegang notifikasi, app lock, mood visibility, storage, privasi, unpair/hapus akun. Hapus toggle duplikat dan kode pairing setelah active. Profil partner read-only.
 - Coretan: Sendiri = hanya pembuat (server privat), Kirim = shared ke partner setelah commit; galeri Semua = hanya item yang sah dilihat, Pribadi = milik sendiri, Terkirim = kiriman yang dibuat sendiri. Jangan tampilkan private partner. Simpan/kirim membuka galeri; dari galeri pensil membuka canvas tanpa loop. Draft hanya hilang jika dikonfirmasi. Bersama dan widget tetap stretch; tidak ada 3D.
-- Tempat Bersama di Beranda dan widget adalah kandidat F18 P2/flag off: alur manual melalui Kita → Tempat bersama → Bagikan/detail → Maps; tanpa izin lokasi/background tracking. Ekspor data juga flag off sampai kebijakan selesai. Tidak ada CTA yang mengarah ke fitur belum aktif.
+- Lokasi langsung di Beranda (`SC-10`), Kita (`SC-15`), dan Pengaturan (`SC-17`) adalah fitur F18 opt-in: mati secara default, memakai Android Foreground Service (`foregroundServiceType="location"`) dengan notifikasi persisten dan tombol **Hentikan**, hanya menyimpan koordinat terbaru (tanpa riwayat), dan berhenti/menghapus data saat dimatikan, logout, atau unpair. Ekspor data tetap flag off sampai kebijakan selesai. Tidak ada CTA yang mengarah ke fitur belum aktif.
 - Deep link FCM/widget membangun parent sesuai domain (Surat → detail, Kenangan → detail, Coretan → galeri → detail); auth/membership/app lock/object authorization sebelum render; tidak ada route privat setelah logout/unpair. Dialog, sheet, native picker dan external Maps kembali ke sumber. Error/retry, empty, offline, dirty, permission denied ditentukan per fitur. Offline tidak membuktikan membership aktif; sembunyikan konten privat yang tidak bisa diverifikasi.
 
 ### Screen registry: asal, fitur, tujuan dan hasil
@@ -159,14 +159,14 @@ flowchart TD
 | SC-07 / DS-03 | Buat kode / menunggu (P0) | SC-06 Buat kode / SC-00 pending | Kode 6 karakter, TTL 15 menit, salin/bagikan, batalkan, buat ulang | Sukses replace SC-00, cancel/revoke → SC-06, expiry → regenerasi |
 | SC-08 / S · Pairing Expired (varian) | Masukkan kode (P0) | SC-06 Masukkan kode | Input, submit, invalid/expired/already paired/offline | Valid → SC-09, back SC-06, kode baru diminta manual |
 | SC-09 / — | Konfirmasi pasangan (P0) | SC-08 preview valid | Nama pengundang minimal, konfirmasi atau batal | Commit → SC-00, batal SC-08, konflik refresh |
-| SC-10 / DS-04 + S · Home Offline | Beranda (P0) | SC-00 active / tab Beranda | Counter, mood sendiri → SC-11, mood partner read-only, surat terbaru → SC-14, Tulis → SC-13, avatar → SC-15, widget → SC-32 bila aktif, tempat → SC-38 bila aktif | Root, Back Android |
+| SC-10 / DS-04 + S · Home Offline | Beranda (P0) | SC-00 active / tab Beranda | Counter, mood sendiri → SC-11, mood partner read-only, surat terbaru → SC-14, Tulis → SC-13, avatar → SC-15, widget → SC-32 bila aktif, lokasi langsung → SC-38 | Root, Back Android |
 | SC-11 / DS-05 | Suasana hari ini (sheet) (P0) | SC-10 tap mood sendiri | Tenang, Senang, Butuh pelukan, Penuh energi, Lelah, Sedih, catatan, simpan, hapus | Tutup ke SC-10, dirty confirm, pending bila offline |
 | SC-12 / DS-06 + S · Letters Empty | Surat (P0) | Tab Surat / Beranda lihat semua / FCM fallback | Daftar surat masuk/terkirim (label arah), unread lokal, pending/failed, Tulis → SC-13, item → SC-14, empty satu CTA | Root, Back → Beranda |
 | SC-13 / — | Tulis surat (P0) | SC-12 Tulis / SC-10 Tulis | Penerima tetap partner, isi, draft, kirim, retry | Sent/queued → SC-12 agar status terlihat, batal kembali asal |
 | SC-14 / DS-06b | Detail surat (P0) | SC-12 item / SC-10 surat terbaru / FCM | Isi, pengirim, waktu, status, hapus milik sendiri | Back asal, external → SC-12, delete → asal/list |
-| SC-15 / DS-07 | Kita (P0) | Tab Kita / SC-10 avatar | Dua avatar, tanggal mulai → SC-16, profil sendiri → SC-35, pasangan → SC-36, Bucket List → SC-26, Pengaturan → SC-17, tempat → SC-38 bila aktif | Root, Back → Beranda |
+| SC-15 / DS-07 | Kita (P0) | Tab Kita / SC-10 avatar | Dua avatar, tanggal mulai → SC-16, profil sendiri → SC-35, pasangan → SC-36, lokasi langsung → SC-38, Bucket List → SC-26, Pengaturan → SC-17 | Root, Back → Beranda |
 | SC-16 / — | Ubah tanggal hubungan (P0) | SC-15 Ubah/tanggal / SC-10 counter belum diatur | Date picker, simpan, konfirmasi perubahan counter | Sukses/batal → asal, 409 refresh |
-| SC-17 / DS-08 | Pengaturan & privasi (P0) | SC-15 gear / SC-35 gear (sumber jelas) | Notifikasi/preview/getar, kunci aplikasi, visibilitas mood, penyimpanan foto, profil → SC-35, privasi → SC-01P, ekspor → SC-42 jika siap, unpair → SC-19, hapus akun → SC-20 | Back asal, unpaired sembunyikan ruang |
+| SC-17 / DS-08 | Pengaturan & privasi (P0) | SC-15 gear / SC-35 gear (sumber jelas) | Notifikasi/preview/getar, lokasi langsung → SC-38, kunci aplikasi, visibilitas mood, penyimpanan foto, profil → SC-35, privasi → SC-01P, ekspor → SC-42 jika siap, unpair → SC-19, hapus akun → SC-20 | Back asal, unpaired sembunyikan ruang |
 | SC-18 / DS-08 (kontrol inline) | Notifikasi (state) (P0) | SC-17 kontrol notifikasi | Toggle umum/kategori, preview opt-in, izin OS, getar | Tidak push route, feedback di SC-17 |
 | SC-19 / — | Akhiri ruang (dialog) (P0) | SC-17 Akhiri ruang | Dampak kedua member, konfirmasi, busy/error | Batal SC-17, commit clear stack → SC-06 |
 | SC-20 / — | Hapus akun (P0) | SC-17 Hapus akun | Reauth, dampak, konfirmasi, receipt | Batal SC-17, accepted clear → SC-02 |
@@ -192,7 +192,7 @@ flowchart TD
 | SC-35 / DS-17 | Profil sendiri (P0) | SC-15 avatar sendiri / SC-17 Profil / SC-06 Akun | Avatar, nama, username, email, ubah password, logout, gear SC-17 | Back asal, logout clear → SC-02 |
 | SC-36 / — | Profil pasangan (P0) | SC-15 avatar pasangan / baris Pasangan | Nama, avatar minimal, status terhubung, read-only | Back SC-15 |
 | SC-37 / — | Kunci aplikasi (state) (P0) | Launch/resume/deep link saat lock enabled | Android device credential/biometric fallback aman | Berhasil lanjut target terotorisasi, gagal tetap lock |
-| SC-38 / — | Tempat bersama (P2 flag) | SC-15 Tempat bersama / SC-10 kartu Simpan/lihat | Daftar tempat dibagikan manual, + → SC-39, item → SC-40 | Back asal |
+| SC-38 / — | Lokasi langsung (P1, opt-in) | SC-10 kartu Lokasi / SC-15 Lokasi langsung / SC-17 Pengaturan | Toggle berbagi real-time latar belakang (`/us/location`, alias `/us/places`), interval pembaruan, radar jarak/arah, lokasi pasangan, buka Maps, hentikan | Back asal, external Maps kembali ke app |
 | SC-39 / — | Bagikan tempat (P2 flag) | SC-38 + | Nama tempat, link Maps atau koordinat manual, catatan, simpan | Commit → SC-38, batal kembali |
 | SC-40 / — | Detail tempat (P2 flag) | SC-38 item / SC-10 kartu / widget bila opt-in | Nama, pengirim, tanggal, simpan favorit, buka Maps, hapus author | Back asal, external Maps kembali ke app |
 | SC-41 / — | Penyimpanan foto (P1) | SC-17 Penyimpanan foto | Ukuran cache lokal, bersihkan cache, kuota ruang bila tersedia | Back SC-17, clear hanya cache lokal |
@@ -202,11 +202,11 @@ flowchart TD
 
 | Menu | Isi utama |
 |---|---|
-| Beranda | Counter, mood, surat kecil, shortcut widget bila aktif, tempat bila F18 aktif |
+| Beranda | Counter, mood, surat kecil, shortcut widget bila aktif, kartu lokasi langsung (opt-in) |
 | Kenangan | Timeline foto/catatan dan kalender |
 | Coretan (aksi) | Canvas langsung, galeri dari toolbar, Sendiri/Kirim, Bersama stretch |
 | Surat | Inbox/outbox dalam satu daftar, tulis, detail, pending/error |
-| Kita | Profil dua orang, tanggal hubungan, Bucket List, Pengaturan; tempat jika flag aktif |
+| Kita | Profil dua orang, tanggal hubungan, Lokasi langsung (opt-in), Bucket List, Pengaturan |
 
 Acceptance: semua CTA punya target SC, semua non-root punya entry dan back; tidak ada duplikasi ownership.
 

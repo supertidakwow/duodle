@@ -694,4 +694,83 @@ class SupabaseBackend implements DuodleBackend {
     required UserProfile user,
     required String doodleId,
   }) => _content.deleteDoodle(user: user, doodleId: doodleId);
+
+  // ── F18: opt-in real-time live locations ──────────────────────────────────
+
+  @override
+  Future<List<LiveLocation>> fetchLiveLocations(String coupleId) async {
+    final rows = await _client
+        .from('live_locations')
+        .select()
+        .eq('couple_id', coupleId);
+    return [
+      for (final row in rows)
+        LiveLocation.fromMap((row as Map).cast<String, dynamic>()),
+    ];
+  }
+
+  @override
+  Future<void> upsertLiveLocation(LiveLocation location) async {
+    await _client
+        .from('live_locations')
+        .upsert(location.toUpsertMap(), onConflict: 'couple_id,user_id');
+  }
+
+  @override
+  Future<void> clearLiveLocation({
+    required String coupleId,
+    required String userId,
+  }) async {
+    await _client
+        .from('live_locations')
+        .delete()
+        .eq('couple_id', coupleId)
+        .eq('user_id', userId);
+  }
+
+  @override
+  Stream<List<LiveLocation>> watchLiveLocations(String coupleId) {
+    late final StreamController<List<LiveLocation>> controller;
+    RealtimeChannel? channel;
+    var active = true;
+
+    Future<void> pull() async {
+      if (!active || controller.isClosed) return;
+      try {
+        final rows = await fetchLiveLocations(coupleId);
+        if (active && !controller.isClosed) controller.add(rows);
+      } catch (e, st) {
+        if (active && !controller.isClosed) controller.addError(e, st);
+      }
+    }
+
+    controller = StreamController<List<LiveLocation>>(
+      onListen: () {
+        unawaited(pull());
+        channel = _client
+            .channel('live-locations-$coupleId')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'live_locations',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'couple_id',
+                value: coupleId,
+              ),
+              callback: (_) => unawaited(pull()),
+            )
+            .subscribe();
+      },
+      onCancel: () async {
+        active = false;
+        final current = channel;
+        channel = null;
+        if (current != null) {
+          await _client.removeChannel(current);
+        }
+      },
+    );
+    return controller.stream;
+  }
 }

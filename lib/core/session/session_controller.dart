@@ -9,6 +9,7 @@ import '../config/feature_flags.dart';
 import '../data/backend.dart';
 import '../data/models.dart';
 import '../data/supabase_backend.dart';
+import '../location/live_location_controller.dart';
 
 /// Session state: unauthenticated → authenticated (paired or unpaired).
 enum SessionPhase { unauthenticated, authenticated }
@@ -68,10 +69,15 @@ class SessionRefresh extends ChangeNotifier {
 }
 
 class SessionController extends StateNotifier<SessionState> {
-  SessionController(this._backend, this._refresh) : super(const SessionState());
+  SessionController(
+    this._backend,
+    this._refresh, {
+    this._onBeforeSessionEnd,
+  }) : super(const SessionState());
 
   final DuodleBackend _backend;
   final SessionRefresh _refresh;
+  final Future<void> Function()? _onBeforeSessionEnd;
 
   @override
   set state(SessionState value) {
@@ -191,20 +197,31 @@ class SessionController extends StateNotifier<SessionState> {
     state = state.copyWith(user: updated);
   }
 
+  Future<void> _stopBeforeEnd() async {
+    try {
+      await _onBeforeSessionEnd?.call();
+    } catch (_) {
+      // Never block logout, unpair, or deletion if location cleanup fails.
+    }
+  }
+
   /// FR-01: logout clears session and account cache.
   Future<void> logout() async {
+    await _stopBeforeEnd();
     await _backend.logout();
     state = state.cleared();
   }
 
   /// FR-05/FR-06: unpair or delete; access revoked for both members.
   Future<void> unpair() async {
+    await _stopBeforeEnd();
     final user = state.user;
     if (user != null) await _backend.unpair(user);
     await logout();
   }
 
   Future<void> deleteAccount() async {
+    await _stopBeforeEnd();
     final user = state.user;
     if (user != null) await _backend.requestAccountDeletion(user);
     await logout();
@@ -221,11 +238,13 @@ final sessionRefreshProvider = Provider<SessionRefresh>((ref) {
   return refresh;
 });
 
-final sessionProvider =
+final StateNotifierProvider<SessionController, SessionState> sessionProvider =
     StateNotifierProvider<SessionController, SessionState>((ref) {
       return SessionController(
         ref.read(backendProvider),
         ref.read(sessionRefreshProvider),
+        onBeforeSessionEnd: () =>
+            ref.read(liveLocationProvider.notifier).stopSharing(silent: true),
       );
     });
 

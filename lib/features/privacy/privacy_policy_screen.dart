@@ -47,6 +47,15 @@ class PrivacyPolicyScreen extends StatelessWidget {
           'di HP tidak menghapus salinan di B2.',
     ),
     (
+      'Lokasi langsung (opsional)',
+      'Berbagi lokasi real-time mati secara default dan hanya aktif jika kamu '
+          'menyalakannya. Saat berjalan di latar belakang, Android menampilkan '
+          'notifikasi persisten dengan tombol Hentikan. Server hanya menyimpan '
+          'koordinat terbaru (tanpa riwayat perjalanan), dan data segera '
+          'dihapus saat kamu menghentikan berbagi, logout, atau mengakhiri '
+          'pairing.',
+    ),
+    (
       'Menghapus data',
       'Kamu bisa mengakhiri ruang atau meminta penghapusan akun kapan saja. '
           'Akses dicabut segera; penumpasan data berjalan sebagai pekerjaan '

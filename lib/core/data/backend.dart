@@ -160,6 +160,14 @@ abstract interface class DuodleBackend {
     required String doodleId,
   });
 
+  Future<List<LiveLocation>> fetchLiveLocations(String coupleId);
+  Future<void> upsertLiveLocation(LiveLocation location);
+  Future<void> clearLiveLocation({
+    required String coupleId,
+    required String userId,
+  });
+  Stream<List<LiveLocation>> watchLiveLocations(String coupleId);
+
   Future<void> unpair(UserProfile user);
   Future<String> requestAccountDeletion(UserProfile user);
 }

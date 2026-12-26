@@ -9,9 +9,11 @@ import '../../core/data/models.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../core/location/live_location_controller.dart';
 import '../letters/letters_provider.dart';
 import '../mood/mood_provider.dart';
 import '../mood/mood_sheet.dart' show showMoodSheet;
+import 'place_card.dart';
 
 /// DS-04 Home + S · Home Offline per duodle.pen (SC-10).
 /// today's moods (own editable, partner read-only) and one letters shortcut.
@@ -298,6 +300,12 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (ref.watch(liveLocationEnabledProvider)) ...[
+              const SizedBox(height: DuodleTheme.xl),
+              const _SectionHead(title: 'Lokasi langsung'),
+              const SizedBox(height: DuodleTheme.m),
+              const PlaceCard(),
+            ],
           ],
         ),
       ),

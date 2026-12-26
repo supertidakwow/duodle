@@ -115,7 +115,7 @@ Worker menjadi jalur mutation dan media utama. Flutter mengakses Supabase Auth s
 - BR-04: data harian menggunakan timezone IANA ruang (usulan Asia/Jakarta saat dibuat); counter tidak menghitung durasi jam. Waktu server disimpan sebagai `timestamptz` UTC. Tanggal lokal sebagai `date`.
 - BR-05: setelah unpair, ruang lama tidak boleh dipakai kembali. Kedua akun dapat membuat pairing baru setelah revocation selesai; ruang baru mendapat UUID baru.
 - BR-06: setelah unpair, akses shared data dicabut segera pada operasi server baru; job menghapus data aktif maksimal 30 hari (usulan). Retensi backup dan kewajiban penghapusan terpisah harus ditetapkan sebelum rilis. Tidak ada jaminan menghapus screenshot atau salinan eksternal.
-- BR-07: jangan tampilkan skor hubungan, lokasi real-time, read receipt wajib, atau notifikasi yang memaksa interaksi.
+- BR-07: jangan tampilkan skor hubungan, read receipt wajib, pelacakan lokasi tersembunyi, atau notifikasi yang memaksa interaksi. Berbagi lokasi langsung (real-time) hanya boleh aktif secara opt-in (mati secara default), wajib menampilkan notifikasi persisten layanan latar belakang Android dengan tombol hentikan saat aktif, hanya menyimpan koordinat terbaru (tanpa riwayat perjalanan), dan wajib berhenti serta menghapus koordinat server segera saat dimatikan, logout, atau unpair.
 - BR-08: operasi yang memerlukan dua member atau side effect multi-layanan harus dilakukan dengan RPC transaksi + outbox/kompensasi; transaksi PostgreSQL tidak atomik dengan R2/FCM.
 
 ## 5. Logical data model
@@ -140,6 +140,7 @@ Nama tabel dan tipe adalah rancangan implementasi; migration SQL final belum dib
 | `device_tokens` | id, user_id, token unique, platform, enabled, last_seen_at; akses server dan pemilik terbatas |
 | `notification_preferences` | user_id, category, enabled; PK(user_id,category) |
 | `user_preferences` | user_id PK, mood_visible, notification_preview (default false), vibration; app lock lokal bukan field server |
+| `live_locations` | couple_id, user_id, latitude, longitude, accuracy_meters, heading, speed_mps, is_sharing, updated_at; PK(couple_id,user_id), koordinat terbaru saja tanpa riwayat, dihapus otomatis saat ruang berakhir |
 | `idempotency_records` | user_id, operation_uuid, route, request_hash, result_ref, expires_at; unique(user_id,operation_uuid) |
 | `outbox_events` | id, event_type, entity_id, couple_id, dedupe_key unique, state, attempt_count, next_attempt_at |
 | `deletion_jobs` | id, user_id nullable, couple_id nullable, state, requested_at, next_attempt_at, completed_at |
@@ -342,7 +343,7 @@ Guard: G=guest, U=unpaired, P=pending, A=active couple, S=signed-in; Recovery=to
 | SC-35 Profil sendiri | `/profile` / S | SC-15 avatar sendiri / SC-17 Profil / SC-06 Akun | Back asal, logout clear → SC-02 | GET/PATCH /me, Supabase Auth, avatar upload | P0 |
 | SC-36 Profil pasangan | `/us/partner` / A | SC-15 avatar pasangan / baris Pasangan | Back SC-15 | GET /dashboard | P0 |
 | SC-37 Kunci aplikasi (state) | `local:app-lock` / S | Launch/resume/deep link saat lock enabled | Berhasil lanjut target terotorisasi, gagal tetap lock | Native authentication | P0 |
-| SC-38 Tempat bersama | `/us/places` / A | SC-15 Tempat bersama / SC-10 kartu Simpan/lihat | Back asal | GET /places (future) | P2 flag |
+| SC-38 Lokasi langsung | `/us/location` (alias `/us/places`) / A | SC-10 kartu Lokasi / SC-15 Lokasi langsung / SC-17 Pengaturan | Back asal, external Maps kembali ke app | `live_locations` + Realtime | P1 |
 | SC-39 Bagikan tempat | `/us/places/new` / A | SC-38 + | Commit → SC-38, batal kembali | POST /places (future) | P2 flag |
 | SC-40 Detail tempat | `/us/places/:id` / A | SC-38 item / SC-10 kartu / widget bila opt-in | Back asal, external Maps kembali ke app | GET/PATCH/DELETE /places/:id (future) | P2 flag |
 | SC-41 Penyimpanan foto | `/settings/storage` / S | SC-17 Penyimpanan foto | Back SC-17, clear hanya cache lokal | Local + GET /storage/usage | P1 |
@@ -374,7 +375,7 @@ Guard: G=guest, U=unpaired, P=pending, A=active couple, S=signed-in; Recovery=to
 | FR-30 | App lock memakai Android device credential/BiometricPrompt melalui native/local_auth sesuai kemampuan device; tidak membuat PIN plaintext. Gate setelah resume sesuai timeout kebijakan lokal; clear widget preview sensitif saat lock jika dapat dikendalikan, default generik. |
 | FR-31 | Kalender menampilkan anniversary/mood yang terlihat/foto/agendas; marker informatif tanpa route palsu, date/time picker boleh memilih jam bebas; agenda bersama, reminder per-user, tidak ada pengulangan selain sekali dalam v1.0. Ubah label “Pribadi” menjadi “Pengulangan” pada DS-11b. |
 | FR-32 | Shared canvas stretch memiliki sesi waiting/active/ended, undangan opt-in, join, expiry, reconnect grace dan leave. Simpan snapshot private atau kirim shared secara eksplisit; keluar tidak otomatis mengarsip. Tidak expose private snapshot partner. |
-| FR-33 | F18 dan export hanya kandidat flag off. Rancangan future shared_places: id, couple_id, author_id, name, safe_maps_url atau manual lat/lng, note, created_at, deleted_at; favorites per user; RLS active member, author-only delete, URL allowlist HTTPS Maps atau geo intent, tidak meminta lokasi. API /places belum menjadi kontrak rilis. |
+| FR-33 | F18 Lokasi langsung (opt-in real-time, aktif): memakai Android `FOREGROUND_SERVICE_LOCATION`, izin dua tahap (`ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` lalu `ACCESS_BACKGROUND_LOCATION`), dan `POST_NOTIFICATIONS` dengan notifikasi persisten serta tombol **Hentikan**. Tabel `public.live_locations` (PK `(couple_id, user_id)`) menyimpan koordinat terbaru saja tanpa riwayat, dilindungi RLS anggota aktif (`user_id = auth.uid() or is_sharing`), disiarkan lewat Supabase Realtime `postgres_changes`, dan otomatis dihapus oleh trigger saat ruang berakhir (`status = 'ended'`) serta saat toggle-off/logout/unpair. Tombol buka peta memakai intent `geo:` dengan fallback HTTPS Google Maps. Token akses hanya disimpan di memori layanan native, tidak pernah di `SharedPreferences` atau file. Ekspor data tetap flag off. |
 
 Perubahan DB tambahan: `event_reminders(event_id,user_id,remind_at,enabled)` dengan scope own + active membership; `shared_sessions(id,couple_id,creator_id,state,expires_at,ended_at)` hanya stretch; `media_objects` harus memiliki purpose dan visibility/parent linkage terotorisasi (unattached hanya owner). Untuk shared snapshot, pilih author sebagai actor penyimpan, tidak memberi akses ke private snapshot milik partner. `notification_preferences` memegang kategori; opt-in widget per instance bersifat lokal. Avatar disimpan pada scope akun terpisah dari couple media, akses own atau partner aktif, tidak public. Endpoint `/media/uploads` perlu scope `avatar` dengan validasi own, atau endpoint avatar terpisah; detail migration dan OpenAPI belum final. Username unik case-insensitive bila diaktifkan, tidak searchable publik. Kode pairing 6 karakter sesuai DS-03, perlu rate limit per akun/IP, digest keyed HMAC server, entropy CSPRNG dan uniqueness collision retry; contoh kode pada gambar bukan kode nyata. Pending invite dapat dibatalkan sebelum bergabung; jangan tampil kode lama di Kita. Counter tanggal awal kosong sampai diisi, timezone ruang Asia/Jakarta usulan, hari mulai=0.
 
@@ -500,7 +501,7 @@ duodle/
 | T31 | Pairing expired, pending, already paired, offline | Navbar tidak muncul; validasi server sebelum active | FR-02–04, NAV-01 |
 | T32 | Settings/profile, app lock + deep link, hide mood | Tidak ada bypass lock, partner tidak bisa membaca mood tersembunyi | NAV-10/12, SEC-03 |
 | T33 | Sendiri/Kirim, snapshot shared, gagal reconnect/leave | Private tetap private; sesi tidak menyimpan otomatis | FR-19–20 |
-| T34 | F18/export flag off, tap widget invalid, Apple OAuth off | CTA tersembunyi, direct route ditolak, fallback aman | NAV-07–08 |
+| T34 | F18 lokasi langsung opt-in (off default, izin 2 tahap, notifikasi persisten, hentikan, purge unpair/logout); export flag off | Default off, tidak bocor lintas ruang, trigger purge bersih, export ditolak | NAV-07–08, BR-07, FR-33 |
 
 T25 wajib bila widget dirilis. T19–T24 dan T26–T34 adalah release gate sesuai fitur aktif. T13–T14 wajib jika fitur stretch dirilis. Test RLS, mutation dan media harus mencakup pasangan dummy A/B dan akun unpaired. Release blocker: akses privat tidak sah, crash pada flow inti, kehilangan/duplikasi data yang tidak dapat dipulihkan, unpair gagal mencabut akses, atau secret server bocor. Tidak boleh mengklaim test lulus sebelum dijalankan.
 
@@ -512,7 +513,7 @@ T25 wajib bila widget dirilis. T19–T24 dan T26–T34 adalah release gate sesua
 4. Komponen validasi gambar/decode dan pembuangan EXIF sisi server perlu dipilih dan diuji terhadap limit CPU Workers. Jika tidak feasible, tambahkan komponen pemrosesan tepercaya atau tunda upload foto.
 5. Tetapkan kontrak revocation Realtime yang terbukti, terutama channel lama. Gunakan refetch terotorisasi dan payload minimal jika revocation tidak dapat dijamin.
 6. E2EE, daily questions dan dunia virtual adalah backlog, belum memiliki spesifikasi normatif di v1.0.
-7. F18/Tempat bersama dan ekspor tetap flag off; belum ada desain editor/consent final. Shared canvas session TTL dan kebijakan reconnect perlu diuji.
+7. F18 Lokasi langsung (opt-in real-time) telah ditentukan di BR-07/FR-33 dan memerlukan verifikasi kebijakan background location Google Play serta uji baterai/Doze di perangkat Android nyata. Ekspor data tetap flag off. Shared canvas session TTL dan kebijakan reconnect perlu diuji.
 8. Pilihan worker upload streaming, Cloudflare R2 (bukan RustFS), staging pilot, Hono/TypeScript, dan limit numerik adalah baseline usulan, bukan keputusan final pengguna.
 
 Referensi dokumentasi untuk implementasi (belum diverifikasi ulang saat penulisan):

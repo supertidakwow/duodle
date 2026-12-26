@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shared/widgets/notice_strip.dart';
+import '../core/location/live_location_controller.dart';
 import '../core/media/b2_upload.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
@@ -14,6 +15,7 @@ class DuodleApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(uploadQueueProvider);
+    ref.watch(liveLocationProvider);
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: 'Duodle',

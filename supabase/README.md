@@ -13,6 +13,7 @@ Jalankan seluruh file di `migrations/` berdasarkan timestamp. Hentikan penulisan
 | 7 | room_keys | Kunci publik per ruang dan cadangan identitas |
 | 8 | upload_queue | Reservasi dan finalisasi setelah tabel kunci tersedia, retry dan perlindungan penghapusan |
 | 9 | b2_account_deletion | Pemeriksaan upload sebelum menghapus akun dan versi media di B2 |
+| 10 | live_locations | Lokasi langsung (opt-in real-time) per anggota aktif tanpa riwayat, RLS ketat, dan purge otomatis saat ruang berakhir |
 
 **Migrasi 5 dan 6 memerlukan media kosong.** Jika sudah ada file atau reservasi, siapkan migrasi data terpisah. Jangan mengosongkan tabel untuk melewati pemeriksaan. Lihat [konfigurasi B2](../docs/media-engines.md#konfigurasi-server) untuk batasan dan deployment.
 

@@ -10,6 +10,7 @@ import '../../shared/widgets/notice_strip.dart';
 import '../../core/config/feature_flags.dart';
 import '../../core/data/errors.dart';
 import '../../core/data/models.dart';
+import '../../core/location/live_location_controller.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/confirmation_dialog.dart';
@@ -139,6 +140,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
 
             const StationeryLabel('Privasi'),
+            if (ref.watch(liveLocationEnabledProvider) && session.isPaired)
+              SettingsCardTile(
+                icon: Icons.my_location_rounded,
+                title: 'Lokasi langsung',
+                subtitle: ref.watch(liveLocationProvider).isSharing
+                    ? 'Aktif di latar belakang'
+                    : 'Nonaktif',
+                trailing: const TileChevron(),
+                onTap: () => context.push('/us/location'),
+              ),
             SettingsCardTile(
               icon: Icons.lock_outline,
               title: 'Kunci aplikasi',

@@ -49,7 +49,7 @@ Metrik ini adalah target, bukan hasil riset atau jaminan performa. Pilot dua ora
 
 - **Private by default:** tidak ada pencarian akun publik, feed publik, atau berbagi data tanpa persetujuan.
 - **Doodle as interaction:** coretan, ekspresi dan surat adalah tindakan nyata, bukan dekorasi semata.
-- **Gentle engagement:** notifikasi bisa dimatikan; tidak ada skor hubungan, read-receipt wajib, lokasi real-time, atau hukuman streak.
+- **Gentle engagement:** notifikasi bisa dimatikan; berbagi lokasi langsung (real-time) bersifat opt-in (mati secara default, notifikasi latar belakang persisten, bisa dihentikan kapan saja); tidak ada skor hubungan, read-receipt wajib, pelacakan tersembunyi, atau hukuman streak.
 - **Readable first:** judul bergaya tulisan tangan; isi menggunakan font yang mudah dibaca. Tekstur tidak mengurangi kontras.
 - **Android-first:** dukung tombol kembali, ukuran teks sistem, aksesibilitas, izin tepat waktu dan widget opsional.
 
@@ -78,8 +78,9 @@ P0 = wajib MVP; P1 = target v1.0; P2 = backlog, bukan komitmen delapan minggu. I
 | F15 | Question of the Day | P2 | Jawaban masing-masing baru terlihat ketika keduanya menjawab |
 | F16 | Virtual pet, house, garden | P2 | Konsep interaksi bersama akan diuji terpisah |
 | F17 | End-to-end encryption | P2 | Desain kriptografi, recovery, multi-device dan audit harus dirancang sebelum klaim E2EE |
+| F18 | Lokasi langsung (real-time, opt-in) | P1 | Berbagi lokasi real-time secara opt-in (mati secara default) memakai Android foreground service dengan notifikasi persisten dan tombol Hentikan, menampilkan jarak dan arah pasangan, buka di Maps, tanpa riwayat perjalanan. |
 
-**Di luar scope v1.0:** iOS/web, chat umum, voice/video call, public profile, monetisasi, lokasi live, tracking aktivitas pasangan, AI relationship scoring, marketplace, dan multiplayer lebih dari dua orang.
+**Di luar scope v1.0:** iOS/web, chat umum, voice/video call, public profile, monetisasi, pelacakan lokasi tersembunyi/tanpa persetujuan, tracking aktivitas pasangan, AI relationship scoring, marketplace, dan multiplayer lebih dari dua orang.
 
 ## 7. User journey
 

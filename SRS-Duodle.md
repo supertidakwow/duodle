@@ -115,7 +115,7 @@ Worker menjadi jalur mutation dan media utama. Flutter mengakses Supabase Auth s
 - BR-04: data harian menggunakan timezone IANA ruang (usulan Asia/Jakarta saat dibuat); counter tidak menghitung durasi jam. Waktu server disimpan sebagai `timestamptz` UTC. Tanggal lokal sebagai `date`.
 - BR-05: setelah unpair, ruang lama tidak boleh dipakai kembali. Kedua akun dapat membuat pairing baru setelah revocation selesai; ruang baru mendapat UUID baru.
 - BR-06: setelah unpair, akses shared data dicabut segera pada operasi server baru; job menghapus data aktif maksimal 30 hari (usulan). Retensi backup dan kewajiban penghapusan terpisah harus ditetapkan sebelum rilis. Tidak ada jaminan menghapus screenshot atau salinan eksternal.
-- BR-07: jangan tampilkan skor hubungan, lokasi real-time, read receipt wajib, atau notifikasi yang memaksa interaksi.
+- BR-07: jangan tampilkan skor hubungan, read receipt wajib, pelacakan lokasi tersembunyi, atau notifikasi yang memaksa interaksi. Berbagi lokasi langsung (real-time) hanya boleh aktif secara opt-in (mati secara default), wajib menampilkan notifikasi persisten layanan latar belakang Android dengan tombol hentikan saat aktif, hanya menyimpan koordinat terbaru (tanpa riwayat perjalanan), dan wajib berhenti serta menghapus koordinat server segera saat dimatikan, logout, atau unpair.
 - BR-08: operasi yang memerlukan dua member atau side effect multi-layanan harus dilakukan dengan RPC transaksi + outbox/kompensasi; transaksi PostgreSQL tidak atomik dengan R2/FCM.
 
 ## 5. Logical data model

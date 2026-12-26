@@ -1,6 +1,7 @@
 /// Domain models for the P0/P1 features (F01–F11).
 library;
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Offset;
 
@@ -258,3 +259,143 @@ class InvitePreview {
 
 /// SC-28 gallery filters (Pribadi = own items, Terkirim = own shared sends).
 enum DoodleFilter { all, personal, sent }
+
+/// Update cadence for opt-in real-time location sharing (F18 / FR-33).
+enum LocationUpdateInterval {
+  batterySaver(
+    label: 'Hemat (30 dtk)',
+    intervalMs: 30000,
+    minDistanceMeters: 20,
+  ),
+  balanced(
+    label: 'Seimbang (15 dtk)',
+    intervalMs: 15000,
+    minDistanceMeters: 5,
+  ),
+  precise(
+    label: 'Presisi (5 dtk)',
+    intervalMs: 5000,
+    minDistanceMeters: 2,
+  );
+
+  const LocationUpdateInterval({
+    required this.label,
+    required this.intervalMs,
+    required this.minDistanceMeters,
+  });
+
+  final String label;
+  final int intervalMs;
+  final double minDistanceMeters;
+}
+
+/// Latest shared coordinate for a member in an active couple (no history trail).
+class LiveLocation {
+  const LiveLocation({
+    required this.coupleId,
+    required this.userId,
+    required this.latitude,
+    required this.longitude,
+    required this.updatedAt,
+    this.accuracyMeters,
+    this.heading,
+    this.speedMps,
+    this.isSharing = true,
+  });
+
+  final String coupleId;
+  final String userId;
+  final double latitude;
+  final double longitude;
+  final double? accuracyMeters;
+  final double? heading;
+  final double? speedMps;
+  final bool isSharing;
+  final DateTime updatedAt;
+
+  factory LiveLocation.fromMap(Map<String, dynamic> map) {
+    final rawUpdated = map['updated_at'];
+    final updatedAt = rawUpdated is String
+        ? (DateTime.tryParse(rawUpdated)?.toLocal() ?? DateTime.now())
+        : DateTime.now();
+    return LiveLocation(
+      coupleId: map['couple_id'] as String,
+      userId: map['user_id'] as String,
+      latitude: (map['latitude'] as num).toDouble(),
+      longitude: (map['longitude'] as num).toDouble(),
+      accuracyMeters: (map['accuracy_meters'] as num?)?.toDouble(),
+      heading: (map['heading'] as num?)?.toDouble(),
+      speedMps: (map['speed_mps'] as num?)?.toDouble(),
+      isSharing: (map['is_sharing'] as bool?) ?? true,
+      updatedAt: updatedAt,
+    );
+  }
+
+  Map<String, dynamic> toUpsertMap() => {
+    'couple_id': coupleId,
+    'user_id': userId,
+    'latitude': latitude,
+    'longitude': longitude,
+    if (accuracyMeters != null) 'accuracy_meters': accuracyMeters,
+    if (heading != null) 'heading': heading,
+    if (speedMps != null) 'speed_mps': speedMps,
+    'is_sharing': isSharing,
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+
+  /// Great-circle distance in meters using the Haversine formula.
+  double distanceMetersTo(LiveLocation other) {
+    const earthRadiusMeters = 6371000.0;
+    final lat1 = _degToRad(latitude);
+    final lat2 = _degToRad(other.latitude);
+    final dLat = _degToRad(other.latitude - latitude);
+    final dLon = _degToRad(other.longitude - longitude);
+    final sinDLat = math.sin(dLat / 2);
+    final sinDLon = math.sin(dLon / 2);
+    final a =
+        sinDLat * sinDLat +
+        math.cos(lat1) * math.cos(lat2) * sinDLon * sinDLon;
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(math.max(0, 1 - a)));
+    return earthRadiusMeters * c;
+  }
+
+  /// Initial bearing in degrees [0, 360) from this point to [other].
+  double bearingDegreesTo(LiveLocation other) {
+    final lat1 = _degToRad(latitude);
+    final lat2 = _degToRad(other.latitude);
+    final dLon = _degToRad(other.longitude - longitude);
+    final y = math.sin(dLon) * math.cos(lat2);
+    final x =
+        math.cos(lat1) * math.sin(lat2) -
+        math.sin(lat1) * math.cos(lat2) * math.cos(dLon);
+    final bearing = _radToDeg(math.atan2(y, x));
+    return (bearing + 360) % 360;
+  }
+
+  /// Indonesian 8-wind compass direction from this point to [other].
+  String compassLabelTo(LiveLocation other) {
+    const labels = [
+      'Utara',
+      'Timur Laut',
+      'Timur',
+      'Tenggara',
+      'Selatan',
+      'Barat Daya',
+      'Barat',
+      'Barat Laut',
+    ];
+    final index = ((bearingDegreesTo(other) + 22.5) ~/ 45) % 8;
+    return labels[index];
+  }
+
+  /// Formats distance using Indonesian decimal comma for kilometers.
+  static String formatDistanceMeters(double meters) {
+    if (!meters.isFinite || meters < 0) return '—';
+    if (meters < 1000) return '${meters.round()} m';
+    final km = (meters / 1000).toStringAsFixed(1).replaceAll('.', ',');
+    return '$km km';
+  }
+
+  static double _degToRad(double deg) => deg * (math.pi / 180);
+  static double _radToDeg(double rad) => rad * (180 / math.pi);
+}

@@ -166,7 +166,7 @@ Aset dekoratif diberi semantics exclude; ikon fungsional memiliki label. Hindari
 | SC-35 Profil sendiri / DS-17 | Ada; revisi sesuai audit / P0 | Avatar, nama, username, email, ubah password, logout, gear SC-17 | SC-15 avatar sendiri / SC-17 Profil / SC-06 Akun → Back asal, logout clear → SC-02 |
 | SC-36 Profil pasangan / — | Perlu desain / P0 | Nama, avatar minimal, status terhubung, read-only | SC-15 avatar pasangan / baris Pasangan → Back SC-15 |
 | SC-37 Kunci aplikasi (state) / — | Perlu desain / P0 | Android device credential/biometric fallback aman | Launch/resume/deep link saat lock enabled → Berhasil lanjut target terotorisasi, gagal tetap lock |
-| SC-38 Tempat bersama / — | Perlu desain / P2 flag | Daftar tempat dibagikan manual, + → SC-39, item → SC-40 | SC-15 Tempat bersama / SC-10 kartu Simpan/lihat → Back asal |
+| SC-38 Lokasi langsung / — | Perlu desain / P1 | Radar jarak relatif, toggle berbagi opt-in latar belakang, interval pembaruan, lokasi pasangan, buka Maps, hentikan berbagi | SC-10 kartu Lokasi / SC-15 Lokasi langsung / SC-17 Pengaturan → Back asal |
 | SC-39 Bagikan tempat / — | Perlu desain / P2 flag | Nama tempat, link Maps atau koordinat manual, catatan, simpan | SC-38 + → Commit → SC-38, batal kembali |
 | SC-40 Detail tempat / — | Perlu desain / P2 flag | Nama, pengirim, tanggal, simpan favorit, buka Maps, hapus author | SC-38 item / SC-10 kartu / widget bila opt-in → Back asal, external Maps kembali ke app |
 | SC-41 Penyimpanan foto / — | Perlu desain / P1 | Ukuran cache lokal, bersihkan cache, kuota ruang bila tersedia | SC-17 Penyimpanan foto → Back SC-17, clear hanya cache lokal |
@@ -181,7 +181,7 @@ Aset dekoratif diberi semantics exclude; ikon fungsional memiliki label. Hindari
 | DS-02b Daftar | Sama OAuth; validasi, email verify state, back Login. |
 | DS-03 Pairing | Buat/masukkan kode, expiry 15 menit, cancel, confirm partner; jangan wajib tetap di halaman: resume pending melalui bootstrap. |
 | S · Pairing Expired | Hapus navbar; bedakan invalid/expired/already paired/offline, kode baru diminta ke pengundang. |
-| DS-04 Home | Ringkasan counter, mood, surat, avatar → Kita. Tambah affordance tap kartu surat; widget/tempat hidden by flag. Jangan tampil mood sendiri sebagai shared jika belum commit. |
+| DS-04 Home | Ringkasan counter, mood, surat, kartu lokasi langsung (opt-in → SC-38), avatar → Kita. Tambah affordance tap kartu surat; widget hidden by flag. Jangan tampil mood sendiri sebagai shared jika belum commit. |
 | S · Home Offline | Pertahankan offline banner dan pending generik; konten privat disembunyikan jika tidak terotorisasi. Retry/reconnect, jangan spinner permanen. |
 | DS-05 Mood Sheet | Close, pilih 6 mood, note, save/delete, dismiss dirty; sheet bukan page baru. |
 | DS-06 Letters | Root tanpa arrow Back di app bar; label Dari/Untuk, pending/sent/failed, satu Tulis CTA; tidak mengirim read receipt. |
@@ -196,7 +196,7 @@ Aset dekoratif diberi semantics exclude; ikon fungsional memiliki label. Hindari
 | DS-11b Add Event | Label “Pribadi” → “Pengulangan” (Sekali saja, opsi lain backlog); judul, note, reminder, tanggal/jam; hide nav. |
 | DS-11c Date Time Modal | Tambah jam bebas, highlight tanggal dan waktu terpilih; Pilih hanya isi form, Batal tidak mutate. |
 | DS-12 Bucket List | Pindah entry ke Kita; tidak ada filter di Kenangan. Tambah arrow back ke Kita dan editor sheet, toggle/progress, menu edit/hapus. Sembunyikan navbar pada subpage. |
-| DS-07 Us | Tambah entry Bucket List dan gear Pengaturan; avatar sendiri → Profil, partner → detail read-only. Hapus kode pairing setelah active dan toggle notifikasi/preview duplikat. |
+| DS-07 Us | Tambah entry Lokasi langsung (opt-in → SC-38), Bucket List dan gear Pengaturan; avatar sendiri → Profil, partner → detail read-only. Hapus kode pairing setelah active dan toggle notifikasi/preview duplikat. |
 | DS-08 Settings | Pemilik preference, lock, hide mood, storage, unpair/delete; tombol export hanya jika flag siap; preview isi ditahan sesuai SRS. Profil sebagai shortcut; hide navbar; tambah dialog konfirmasi. |
 | DS-17 Profil | Hanya avatar/nama/username/email/password/logout; gear menuju Settings; hapus toggle lock duplikat, navbar disembunyikan. |
 | DS-13 Doodle Canvas | Aksi tengah langsung buka; tambah ikon Galeri, label jelas Simpan pribadi/Kirim, draft guard, hide navbar; Bersama hanya stretch. |
@@ -299,7 +299,7 @@ Organisasikan file Pencil yang ada dengan halaman `01 Foundations`, `02 Componen
 
 - [ ] Semua frame Pencil dipetakan ke SC ID, CTA, source, target, back dan success; tidak ada screen orphan.
 - [ ] Gaegu/Gochi Hand dibundel lokal; widget, kode, error dan teks kecil diuji dengan fallback bila perlu.
-- [ ] Widget/kartu tempat terakhir tidak aktif sebelum F18 disetujui.
+- [ ] Widget tidak aktif sebelum disetujui; F18 lokasi langsung mati secara default, menampilkan notifikasi latar belakang persisten, dan menyediakan tombol Hentikan.
 
 - [ ] Art direction disetujui oleh pengguna pilot; palet warm dan ilustrasi doodle konsisten.
 - [ ] Semua halaman P0 memiliki state loading/empty/error/offline yang relevan.

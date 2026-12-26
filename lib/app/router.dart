@@ -12,6 +12,7 @@ import '../features/doodle/doodle_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/letters/letters_screens.dart';
+import '../features/location/live_location_screen.dart';
 import '../features/memories/memories_screens.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/pairing/pairing_screens.dart';
@@ -129,7 +130,8 @@ GoRouter buildRouter(Ref ref) {
         return '/home';
       }
       // NAV-07: guarded features must not be reachable by direct URL.
-      if ((path.startsWith('/us/places') && !flags.places) ||
+      if (((path.startsWith('/us/location') || path.startsWith('/us/places')) &&
+              !flags.liveLocation) ||
           (path.startsWith('/settings/widgets') && !flags.homeWidget) ||
           (path.startsWith('/settings/export') && !flags.dataExport)) {
         return '/unavailable';
@@ -291,6 +293,14 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/us/partner',
         builder: (context, state) => const PartnerScreen(),
+      ),
+      GoRoute(
+        path: '/us/location',
+        builder: (context, state) => const LiveLocationScreen(),
+      ),
+      GoRoute(
+        path: '/us/places',
+        builder: (context, state) => const LiveLocationScreen(),
       ),
       GoRoute(
         path: '/settings',

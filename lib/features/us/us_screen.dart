@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../core/data/models.dart';
+import '../../core/location/live_location_controller.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/settings_card_tile.dart';
@@ -49,6 +50,8 @@ class UsScreen extends ConsumerWidget {
 
     final bucket = ref.watch(bucketProvider);
     final done = bucket.where((BucketItem b) => b.done).length;
+    final liveLocationEnabled = ref.watch(liveLocationEnabledProvider);
+    final sharingLocation = ref.watch(liveLocationProvider).isSharing;
 
     return Scaffold(
       backgroundColor: DuodleTheme.background,
@@ -90,6 +93,16 @@ class UsScreen extends ConsumerWidget {
                 trailing: const TileChevron(),
                 onTap: () => context.push('/us/partner'),
               ),
+              if (liveLocationEnabled)
+                SettingsCardTile(
+                  icon: Icons.my_location_rounded,
+                  title: 'Lokasi langsung',
+                  subtitle: sharingLocation
+                      ? 'Aktif di latar belakang'
+                      : 'Nonaktif',
+                  trailing: const TileChevron(),
+                  onTap: () => context.push('/us/location'),
+                ),
               SettingsCardTile(
                 icon: Icons.settings_outlined,
                 title: 'Pengaturan & privasi',

@@ -17,6 +17,7 @@ import 'package:duodle/features/home/home_screen.dart';
 import 'package:duodle/features/home/home_shell.dart';
 import 'package:duodle/features/home/widget_preview_screen.dart';
 import 'package:duodle/features/letters/letters_screens.dart';
+import 'package:duodle/features/location/live_location_screen.dart';
 import 'package:duodle/features/mood/mood_sheet.dart';
 import 'package:duodle/features/onboarding/onboarding_screen.dart';
 import 'package:duodle/features/pairing/pairing_screens.dart';
@@ -140,6 +141,7 @@ void main() {
       '14-gallery': const DoodleGalleryScreen(),
       '16-widget': const WidgetPreviewScreen(),
       '17-profile': const ProfileScreen(),
+      '18-live-location': const LiveLocationScreen(),
     };
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

@@ -169,6 +169,98 @@ set role authenticated;`);
     (await db.query("select status from media_objects")).rows[0].status,
     "ready",
   );
+  // live_locations: opt-in RLS, PostgREST upsert, server updated_at, and purge-on-couple-end trigger.
+  await db.exec(`set role authenticated; set app.uid='${a}'`);
+  await assert.rejects(
+    db.query(
+      "insert into public.live_locations(couple_id,user_id,latitude,longitude) values($1,$2,95,106.8)",
+      [r, a],
+    ),
+  );
+  const inserted = (await db.query(
+    `insert into public.live_locations(couple_id,user_id,latitude,longitude,accuracy_meters,heading,speed_mps,is_sharing,updated_at)
+     values($1,$2,-6.175392,106.827153,12.5,90.0,1.2,true,'2020-01-01T00:00:00Z')
+     returning updated_at`,
+    [r, a],
+  )).rows[0];
+  assert.ok(
+    new Date(inserted.updated_at).getTime() >
+      new Date("2025-01-01T00:00:00Z").getTime(),
+  );
+  // PostgREST merge-duplicates includes PK columns in DO UPDATE SET.
+  const upserted = (await db.query(
+    `insert into public.live_locations(couple_id,user_id,latitude,longitude,accuracy_meters,heading,speed_mps,is_sharing,updated_at)
+     values($1,$2,-6.180000,106.830000,8.0,180.0,0.5,true,'2020-01-01T00:00:00Z')
+     on conflict (couple_id,user_id) do update set
+       couple_id = excluded.couple_id,
+       user_id = excluded.user_id,
+       latitude = excluded.latitude,
+       longitude = excluded.longitude,
+       accuracy_meters = excluded.accuracy_meters,
+       heading = excluded.heading,
+       speed_mps = excluded.speed_mps,
+       is_sharing = excluded.is_sharing,
+       updated_at = excluded.updated_at
+     returning latitude, longitude, updated_at`,
+    [r, a],
+  )).rows[0];
+  assert.equal(upserted.latitude, -6.18);
+  assert.equal(upserted.longitude, 106.83);
+  assert.ok(
+    new Date(upserted.updated_at).getTime() >
+      new Date("2025-01-01T00:00:00Z").getTime(),
+  );
+  await db.exec(`set app.uid='${b}'`);
+  assert.equal(
+    (await db.query("select * from public.live_locations")).rows.length,
+    1,
+  );
+  assert.equal(
+    (await db.query(
+      "update public.live_locations set latitude=0 where user_id=$1 returning user_id",
+      [a],
+    )).rows.length,
+    0,
+  );
+  assert.equal(
+    (await db.query(
+      "delete from public.live_locations where user_id=$1 returning user_id",
+      [a],
+    )).rows.length,
+    0,
+  );
+  await db.exec(`set app.uid='${c}'`);
+  assert.equal(
+    (await db.query("select * from public.live_locations")).rows.length,
+    0,
+  );
+  await db.exec(`set app.uid='${a}'`);
+  await db.query(
+    "update public.live_locations set is_sharing=false where couple_id=$1 and user_id=$2",
+    [r, a],
+  );
+  assert.equal(
+    (await db.query("select * from public.live_locations")).rows.length,
+    1,
+  );
+  await db.exec(`set app.uid='${b}'`);
+  assert.equal(
+    (await db.query("select * from public.live_locations")).rows.length,
+    0,
+  );
+  await db.exec(`set app.uid='${a}'`);
+  assert.equal(
+    (await db.query(
+      "delete from public.live_locations where couple_id=$1 and user_id=$2 returning user_id",
+      [r, a],
+    )).rows.length,
+    1,
+  );
+  await db.query(
+    `insert into public.live_locations(couple_id,user_id,latitude,longitude,is_sharing)
+     values($1,$2,-6.175392,106.827153,true)`,
+    [r, a],
+  );
   await db.exec("set role service_role");
   assert.equal((await rpc("b2_begin_delete", [m, b])).ok, false);
   assert.equal(
@@ -176,6 +268,12 @@ set role authenticated;`);
     "REAUTH_REQUIRED",
   );
   assert.equal((await rpc("b2_begin_account_deletion", [a, a])).ok, true);
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query("select * from public.live_locations")).rows.length,
+    0,
+  );
+  await db.exec("set role service_role");
   assert.equal((await rpc("account_deletion_batch", [a])).items[0].media_id, m);
   assert.equal(
     (await rpc("check_account_deletion", [a])).error,
