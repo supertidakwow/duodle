@@ -392,6 +392,15 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Buku Main',
+                      onPressed: disabled ? null : () => context.push('/us/games'),
+                      icon: const Icon(
+                        Icons.extension_outlined,
+                        size: 24,
+                        color: DuodleTheme.ink,
+                      ),
+                    ),
+                    IconButton(
                       tooltip: 'Galeri coretan',
                       onPressed: disabled ? null : _openGallery,
                       icon: const Icon(

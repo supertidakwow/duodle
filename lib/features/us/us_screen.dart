@@ -119,6 +119,13 @@ class UsScreen extends ConsumerWidget {
                 trailing: const TileChevron(),
                 onTap: () => context.push('/us/bucket-list'),
               ),
+              SettingsCardTile(
+                icon: Icons.extension_outlined,
+                title: 'Buku Main',
+                subtitle: 'Tebak Coretan, Telepati & Titik Kotak',
+                trailing: const TileChevron(),
+                onTap: () => context.push('/us/games'),
+              ),
             ],
           ),
         ),

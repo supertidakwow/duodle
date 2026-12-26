@@ -10,6 +10,10 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/doodle/doodle_screens.dart';
+import '../features/games/games_hub_screen.dart';
+import '../features/games/tebak_coretan_screen.dart';
+import '../features/games/telepati_coretan_screen.dart';
+import '../features/games/titik_kotak_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/letters/letters_screens.dart';
@@ -308,6 +312,22 @@ GoRouter buildRouter(Ref ref) {
       GoRoute(
         path: '/us/places',
         builder: (context, state) => const LiveLocationScreen(),
+      ),
+      GoRoute(
+        path: '/us/games',
+        builder: (context, state) => const GamesHubScreen(),
+      ),
+      GoRoute(
+        path: '/us/games/tebak-coretan',
+        builder: (context, state) => const TebakCoretanScreen(),
+      ),
+      GoRoute(
+        path: '/us/games/telepati-coretan',
+        builder: (context, state) => const TelepatiCoretanScreen(),
+      ),
+      GoRoute(
+        path: '/us/games/titik-kotak',
+        builder: (context, state) => const TitikKotakScreen(),
       ),
       GoRoute(
         path: '/settings',

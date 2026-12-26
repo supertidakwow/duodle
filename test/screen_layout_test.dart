@@ -10,6 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:duodle/app/theme/app_theme.dart';
 import 'package:duodle/features/memories/memories_screens.dart';
 import 'package:duodle/features/doodle/doodle_screens.dart';
+import 'package:duodle/features/games/games_hub_screen.dart';
+import 'package:duodle/features/games/tebak_coretan_screen.dart';
+import 'package:duodle/features/games/telepati_coretan_screen.dart';
+import 'package:duodle/features/games/titik_kotak_screen.dart';
 import 'package:duodle/features/us/bucket_list_screen.dart';
 import 'package:duodle/features/auth/login_screen.dart';
 import 'package:duodle/features/auth/register_screen.dart';
@@ -136,6 +140,10 @@ void main() {
       '16-widget': const WidgetPreviewScreen(),
       '17-profile': const ProfileScreen(),
       '18-live-location': const LiveLocationScreen(),
+      '19-games-hub': const GamesHubScreen(),
+      '19-tebak-coretan': const TebakCoretanScreen(),
+      '19-telepati-coretan': const TelepatiCoretanScreen(),
+      '19-titik-kotak': const TitikKotakScreen(),
     };
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
