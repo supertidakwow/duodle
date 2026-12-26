@@ -133,6 +133,7 @@ class CreateInviteScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
+  AppLifecycleListener? _lifecycle;
   Timer? _ticker;
   Timer? _poll;
   DateTime _now = DateTime.now();
@@ -143,6 +144,11 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onPause: _stopTimers,
+      onHide: _stopTimers,
+      onResume: _handleResume,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (ref.read(sessionProvider).pendingInvite == null) {
@@ -153,8 +159,19 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
     });
   }
 
+  void _handleResume() {
+    if (!mounted) return;
+    setState(() => _now = DateTime.now());
+    final session = ref.read(sessionProvider);
+    if (session.pendingInvite != null && !session.isPaired) {
+      unawaited(_pollCouple());
+      if (_remaining > Duration.zero) _startTimers();
+    }
+  }
+
   @override
   void dispose() {
+    _lifecycle?.dispose();
     _stopTimers();
     super.dispose();
   }

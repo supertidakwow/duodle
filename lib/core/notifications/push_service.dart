@@ -21,12 +21,44 @@ class PushService {
     importance: Importance.high,
   );
 
+  static final _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  /// NAV-04: allowlist notification types and opaque UUID references only.
+  /// Rejects unknown types or malformed IDs so pushes cannot trigger arbitrary routes.
+  static String? routeForPayload(Map<String, dynamic> data) {
+    final type = data['type'];
+    if (type is! String || type.isEmpty) return null;
+    final rawId = data['id'];
+    String? id;
+    if (rawId != null) {
+      if (rawId is! String) return null;
+      if (rawId.isNotEmpty) {
+        if (!_uuidPattern.hasMatch(rawId)) return null;
+        id = rawId;
+      }
+    }
+    return switch (type) {
+      'letter' => id != null ? '/letters/$id' : '/letters',
+      'memory' => id != null ? '/memories/$id' : '/memories',
+      'doodle' => id != null ? '/doodles/$id' : '/doodles',
+      'mood' => '/home',
+      'calendar' => '/memories/calendar',
+      'bucket_item' => '/us/bucket-list',
+      'location' => '/us/location',
+      _ => null,
+    };
+  }
+
   final _local = FlutterLocalNotificationsPlugin();
+  void Function(String route)? _onNavigate;
   bool _ready = false;
 
   bool get _supabaseConfigured => SupabaseEnv.configured;
 
-  Future<void> init() async {
+  Future<void> init({void Function(String route)? onNavigate}) async {
+    if (onNavigate != null) _onNavigate = onNavigate;
     if (_ready) return;
     _ready = true;
     final messaging = FirebaseMessaging.instance;
@@ -63,11 +95,39 @@ class PushService {
         ),
       );
     });
+    FirebaseMessaging.onMessageOpenedApp.listen(_handleOpenedMessage);
+    final initial = await messaging.getInitialMessage();
+    if (initial != null) _handleOpenedMessage(initial);
+  }
+
+  void _handleOpenedMessage(RemoteMessage message) {
+    final route = routeForPayload(message.data);
+    if (route != null) _onNavigate?.call(route);
   }
 
   /// Called after sign-in: the token may predate the session.
   Future<void> registerCurrentToken() async {
     await _registerToken(await FirebaseMessaging.instance.getToken());
+  }
+
+  /// Best-effort removal of this device's token before sign-out so a logged-out
+  /// device stops receiving background pushes.
+  Future<void> unregisterCurrentToken() async {
+    if (!_supabaseConfigured) return;
+    try {
+      final client = Supabase.instance.client;
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) return;
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token == null) return;
+      await client
+          .from('device_tokens')
+          .delete()
+          .eq('token', token)
+          .eq('user_id', userId);
+    } catch (_) {
+      // Never block logout on network or FCM token cleanup errors.
+    }
   }
 
   Future<void> _registerToken(String? token) async {

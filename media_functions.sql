@@ -1,10 +1,11 @@
 -- Apply AFTER initial schema and pairing_functions.sql.
--- Existing buckets must be private, with file_size_limit <= 2097152 bytes.
+-- Fresh B2 projects have no legacy buckets. Validate any existing legacy pair.
 -- This migration replaces ONLY known Duodle policies. Unknown storage policies
 -- abort the transaction: permissive policies are OR-combined by PostgreSQL.
 begin;
 do $$ begin
-  if (select count(*) from storage.buckets where id in ('duodle-personal','duodle-shared')
+  if exists(select from storage.buckets where id in ('duodle-personal','duodle-shared'))
+    and (select count(*) from storage.buckets where id in ('duodle-personal','duodle-shared')
       and public=false and file_size_limit between 1 and 2097152
       and allowed_mime_types=array['application/octet-stream']::text[])<>2 then
     raise exception 'Configure both Duodle buckets: private, max 2 MiB, MIME application/octet-stream';

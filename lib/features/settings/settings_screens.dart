@@ -374,7 +374,20 @@ class _DangerZone extends ConsumerWidget {
       return;
     }
     if (!context.mounted) return;
-    await ref.read(sessionProvider.notifier).deleteAccount();
+    try {
+      await ref.read(sessionProvider.notifier).deleteAccount();
+    } on AuthException catch (e) {
+      if (context.mounted) NoticeStrip.show(context, e.message);
+      return;
+    } on ConflictException catch (e) {
+      if (context.mounted) NoticeStrip.show(context, e.message);
+      return;
+    } catch (_) {
+      if (context.mounted) {
+        NoticeStrip.show(context, 'Belum bisa menghapus akun. Coba lagi.');
+      }
+      return;
+    }
     if (context.mounted) context.go('/');
   }
 }

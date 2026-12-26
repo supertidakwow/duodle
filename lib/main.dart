@@ -24,6 +24,7 @@ void main() async {
     return;
   }
   await Firebase.initializeApp();
+  FirebaseMessaging.onBackgroundMessage(backgroundHandler);
   final container = ProviderContainer();
   await Supabase.initialize(
     url: SupabaseEnv.url,
@@ -37,7 +38,11 @@ void main() async {
     container.read(routerProvider).go('/');
     await PushService.instance.registerCurrentToken();
   });
-  unawaited(PushService.instance.init());
+  unawaited(
+    PushService.instance.init(
+      onNavigate: (route) => container.read(routerProvider).go(route),
+    ),
+  );
   runApp(
     UncontrolledProviderScope(container: container, child: const DuodleApp()),
   );

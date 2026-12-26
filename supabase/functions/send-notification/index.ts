@@ -126,7 +126,10 @@ async function sendFcm(
           token,
           notification: { title: push.title, body: push.body },
           data: push.data ?? {},
-          android: { priority: "high" },
+          android: {
+            priority: "high",
+            notification: { channel_id: "duodle_messages" },
+          },
         },
       }),
     },

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:synchronized/synchronized.dart';
@@ -10,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'errors.dart';
 import 'local_journal.dart';
 import '../media/room_keys.dart';
+import '../notifications/push_service.dart';
 
 import 'backend.dart';
 import 'models.dart';
@@ -221,13 +221,27 @@ class SupabaseBackend implements DuodleBackend {
 
   @override
   Future<void> logout() async {
-    await _client.auth.signOut();
-    _me = null;
-    _journal = null;
-    _couple = null;
-    _invite = null;
-    _users.clear();
-    _inviteIds.clear();
+    try {
+      await PushService.instance.unregisterCurrentToken();
+    } catch (_) {
+      // Never block logout on push token cleanup.
+    }
+    try {
+      await _client.auth.signOut();
+    } catch (_) {
+      try {
+        await _client.auth.signOut(scope: SignOutScope.local);
+      } catch (_) {
+        // Proceed to clear local private state even offline or after user deletion.
+      }
+    } finally {
+      _me = null;
+      _journal = null;
+      _couple = null;
+      _invite = null;
+      _users.clear();
+      _inviteIds.clear();
+    }
   }
 
   // ── Pairing & room ────────────────────────────────────────────────────────
@@ -411,39 +425,60 @@ class SupabaseBackend implements DuodleBackend {
     _invite = null;
   }
 
-  @override
-  Future<String> requestAccountDeletion(UserProfile user) async {
-    final sessionId = _sessionId();
-    if (sessionId == null) {
-      throw StateError('Sesi tidak valid.');
+  static Object mapAccountDeletionError({
+    required int status,
+    String? code,
+  }) {
+    if (code == 'REAUTH_REQUIRED' || status == 401 || status == 403) {
+      return AuthException(
+        'REAUTH_REQUIRED',
+        'Masuk ulang terlebih dahulu sebelum menghapus akun.',
+      );
     }
-    final data = await _client.rpc(
-      'begin_account_deletion',
-      params: {'p_user_id': user.id, 'p_session_id': sessionId},
-    );
-    final map = (data as Map).cast<String, dynamic>();
-    if (map['ok'] == false) {
-      throw StateError(map['error']?.toString() ?? 'Gagal menghapus akun.');
+    if (code == 'UPLOAD_RECONCILIATION_REQUIRED') {
+      return ConflictException(
+        'Selesaikan unggahan tertunda terlebih dahulu sebelum menghapus akun.',
+      );
     }
-    await logout();
-    return map['job_id']?.toString() ?? 'job';
+    return StateError('Gagal menghapus akun. Coba lagi nanti.');
   }
 
-  /// `session_id` claim of the access token, required by the deletion RPC.
-  String? _sessionId() {
-    final token = _client.auth.currentSession?.accessToken;
-    if (token == null) return null;
-    final parts = token.split('.');
-    if (parts.length < 2) return null;
-    try {
-      final payload = utf8.decode(
-        base64Url.decode(base64Url.normalize(parts[1])),
+  @override
+  Future<String> requestAccountDeletion(UserProfile user) async {
+    if (_client.auth.currentSession == null ||
+        _client.auth.currentUser?.id != user.id) {
+      throw AuthException(
+        'UNAUTHENTICATED',
+        'Sesi tidak valid. Masuk kembali lalu coba lagi.',
       );
-      final claims = jsonDecode(payload) as Map<String, dynamic>;
-      return claims['session_id'] as String?;
-    } catch (_) {
-      return null;
     }
+    const maxBatches = 50;
+    for (var attempt = 0; attempt < maxBatches; attempt++) {
+      final FunctionResponse response;
+      try {
+        response = await _client.functions
+            .invoke(
+              'delete-account',
+              body: const {'confirm': 'DELETE_MY_ACCOUNT'},
+            )
+            .timeout(const Duration(seconds: 60));
+      } on FunctionException catch (e) {
+        final details = e.details;
+        final code = details is Map ? details['error']?.toString() : null;
+        throw mapAccountDeletionError(status: e.status, code: code);
+      }
+      final data = response.data;
+      if (response.status == 202 || (data is Map && data['retry'] == true)) {
+        continue;
+      }
+      if (response.status == 200 && data is Map && data['ok'] == true) {
+        return (data['status'] ?? 'deleted').toString();
+      }
+      throw StateError('Gagal menghapus akun. Coba lagi nanti.');
+    }
+    throw ConflictException(
+      'Masih ada media yang sedang dihapus. Ulangi penghapusan akun.',
+    );
   }
 
   // ── Preferences ──────────────────────────────────────────────────────────
