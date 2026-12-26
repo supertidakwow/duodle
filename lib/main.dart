@@ -34,13 +34,23 @@ void main() async {
   // the session and let the bootstrap route pick the destination.
   Supabase.instance.client.auth.onAuthStateChange.listen((data) async {
     if (data.event != AuthChangeEvent.signedIn) return;
+    final alreadySignedIn =
+        container.read(sessionProvider).phase == SessionPhase.authenticated;
+    unawaited(PushService.instance.registerCurrentToken());
+    if (alreadySignedIn) return;
     await container.read(sessionProvider.notifier).bootstrap();
     container.read(routerProvider).go('/');
-    await PushService.instance.registerCurrentToken();
   });
   unawaited(
     PushService.instance.init(
-      onNavigate: (route) => container.read(routerProvider).go(route),
+      onNavigate: (route) {
+        final session = container.read(sessionProvider);
+        if (session.isPaired) {
+          container.read(routerProvider).go(route);
+        } else if (session.phase != SessionPhase.authenticated) {
+          PushService.instance.stashRoute(route);
+        }
+      },
     ),
   );
   runApp(

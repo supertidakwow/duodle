@@ -247,14 +247,21 @@ class LiveLocationService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         if (!isRunning || stopping.get()) return
+        if (!location.latitude.isFinite() ||
+            !location.longitude.isFinite() ||
+            location.latitude !in -90.0..90.0 ||
+            location.longitude !in -180.0..180.0
+        ) {
+            return
+        }
         val timestamp = formatUtcIso(if (location.time > 0) location.time else System.currentTimeMillis())
         val payload = hashMapOf<String, Any?>(
             "type" to "location",
             "latitude" to location.latitude,
             "longitude" to location.longitude,
-            "accuracyMeters" to if (location.hasAccuracy()) location.accuracy.toDouble() else null,
-            "heading" to if (location.hasBearing()) location.bearing.toDouble() else null,
-            "speedMps" to if (location.hasSpeed()) location.speed.toDouble() else null,
+            "accuracyMeters" to if (location.hasAccuracy()) location.accuracy.toDouble().takeIf { it.isFinite() && it >= 0.0 } else null,
+            "heading" to if (location.hasBearing()) location.bearing.toDouble().takeIf { it.isFinite() && it in 0.0..360.0 } else null,
+            "speedMps" to if (location.hasSpeed()) location.speed.toDouble().takeIf { it.isFinite() && it >= 0.0 } else null,
             "updatedAt" to timestamp,
         )
         lastPayload = payload
@@ -307,21 +314,21 @@ class LiveLocationService : Service(), LocationListener {
             return
         }
         if (networkExecutor.isShutdown) return
-        val body = JSONObject().apply {
-            put("couple_id", room)
-            put("user_id", uid)
-            put("latitude", payload["latitude"])
-            put("longitude", payload["longitude"])
-            payload["accuracyMeters"]?.let { put("accuracy_meters", it) }
-            payload["heading"]?.let { put("heading", it) }
-            payload["speedMps"]?.let { put("speed_mps", it) }
-            put("is_sharing", true)
-            put("updated_at", payload["updatedAt"])
-        }.toString()
 
         networkExecutor.execute {
             var connection: HttpURLConnection? = null
             try {
+                val body = JSONObject().apply {
+                    put("couple_id", room)
+                    put("user_id", uid)
+                    put("latitude", payload["latitude"])
+                    put("longitude", payload["longitude"])
+                    put("accuracy_meters", payload["accuracyMeters"] ?: JSONObject.NULL)
+                    put("heading", payload["heading"] ?: JSONObject.NULL)
+                    put("speed_mps", payload["speedMps"] ?: JSONObject.NULL)
+                    put("is_sharing", true)
+                    put("updated_at", payload["updatedAt"])
+                }.toString()
                 val url = URL("$baseUrl/rest/v1/live_locations?on_conflict=couple_id,user_id")
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"

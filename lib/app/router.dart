@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/config/feature_flags.dart';
+import '../core/notifications/push_service.dart';
 import '../core/session/session_controller.dart';
 import 'theme/app_theme.dart';
 import '../features/auth/login_screen.dart';
@@ -51,7 +52,13 @@ class _BootstrapScreenState extends ConsumerState<BootstrapScreen> {
       if (mounted) setState(() => _failed = true);
       return;
     }
-    if (mounted) context.replace(_bootstrapTarget(ref.read(sessionProvider)));
+    if (!mounted) return;
+    final session = ref.read(sessionProvider);
+    final pending = PushService.instance.consumePendingRoute();
+    final target = (session.isPaired && pending != null)
+        ? pending
+        : _bootstrapTarget(session);
+    context.replace(target);
   }
 
   @override

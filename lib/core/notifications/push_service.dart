@@ -53,7 +53,16 @@ class PushService {
 
   final _local = FlutterLocalNotificationsPlugin();
   void Function(String route)? _onNavigate;
+  String? _pendingRoute;
   bool _ready = false;
+
+  void stashRoute(String route) => _pendingRoute = route;
+
+  String? consumePendingRoute() {
+    final route = _pendingRoute;
+    _pendingRoute = null;
+    return route;
+  }
 
   bool get _supabaseConfigured => SupabaseEnv.configured;
 
@@ -67,6 +76,8 @@ class PushService {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
+      onDidReceiveNotificationResponse: (response) =>
+          _navigate(response.payload),
     );
     await _local
         .resolvePlatformSpecificImplementation<
@@ -84,6 +95,7 @@ class PushService {
         id: n.hashCode,
         title: n.title,
         body: n.body,
+        payload: routeForPayload(message.data),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             _channel.id,
@@ -100,14 +112,21 @@ class PushService {
     if (initial != null) _handleOpenedMessage(initial);
   }
 
+  void _navigate(String? route) {
+    if (route != null && route.startsWith('/')) _onNavigate?.call(route);
+  }
+
   void _handleOpenedMessage(RemoteMessage message) {
-    final route = routeForPayload(message.data);
-    if (route != null) _onNavigate?.call(route);
+    _navigate(routeForPayload(message.data));
   }
 
   /// Called after sign-in: the token may predate the session.
   Future<void> registerCurrentToken() async {
-    await _registerToken(await FirebaseMessaging.instance.getToken());
+    try {
+      await _registerToken(await FirebaseMessaging.instance.getToken());
+    } catch (_) {
+      // Never surface background FCM failures as unhandled async errors.
+    }
   }
 
   /// Best-effort removal of this device's token before sign-out so a logged-out

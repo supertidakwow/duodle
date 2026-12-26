@@ -23,7 +23,7 @@ import 'package:duodle/features/onboarding/onboarding_screen.dart';
 import 'package:duodle/features/pairing/pairing_screens.dart';
 import 'package:duodle/features/us/us_screen.dart';
 import 'package:duodle/features/us/profile_screen.dart';
-import 'package:duodle/features/us/settings_screens.dart';
+import 'package:duodle/features/settings/settings_screens.dart';
 import 'package:duodle/core/session/session_controller.dart';
 
 import 'support/mock_backend.dart';
@@ -43,8 +43,6 @@ Widget _wrapWithShell(String key, Widget page) {
     '06-detail',
     '06-compose',
     '07-us',
-    '08-settings',
-    '08-notifications',
     '17-profile',
     '09-memories',
     '14-gallery',
@@ -59,10 +57,7 @@ Widget _wrapWithShell(String key, Widget page) {
           location: switch (key) {
             '04-home' => '/home',
             '06-letters' || '06-detail' || '06-compose' => '/letters',
-            '07-us' ||
-            '08-settings' ||
-            '08-notifications' ||
-            '17-profile' => '/us',
+            '07-us' || '17-profile' => '/us',
             '09-memories' => '/memories',
             _ => '/doodle',
           },
@@ -131,8 +126,7 @@ void main() {
       '06-detail': const LetterDetailScreen(letterId: 'layout-letter'),
       '06-compose': const ComposeLetterScreen(),
       '07-us': const UsScreen(),
-      '08-settings': const PrivacyScreen(),
-      '08-notifications': const NotificationsScreen(),
+      '08-settings': const SettingsScreen(),
       '09-memories': const MemoriesScreen(),
       '10-add-memory': const AddMemoryScreen(),
       '11-calendar': const CalendarScreen(),
