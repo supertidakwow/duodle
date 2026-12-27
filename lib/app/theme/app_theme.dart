@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
@@ -6,47 +7,53 @@ import 'app_spacing.dart';
 export 'app_spacing.dart' show AppSpacing;
 
 /// Material 3 foundation customized with the Warm Doodle Scrapbook tokens.
-/// Widgets consume tokens via the theme, never hardcoded colors per page.
-ThemeData buildAppTheme() {
-  const scheme = ColorScheme(
-    brightness: Brightness.light,
-    primary: AppColors.primary,
-    onPrimary: AppColors.onPrimary,
-    secondary: AppColors.olive,
-    onSecondary: AppColors.ink,
-    surface: AppColors.surface,
-    onSurface: AppColors.ink,
-    surfaceContainerHighest: AppColors.surfaceSecondary,
-    onSurfaceVariant: AppColors.inkMuted,
-    error: AppColors.error,
-    onError: AppColors.onPrimary,
-    outline: AppColors.outline,
-    outlineVariant: AppColors.outlineDecorative,
+/// Widgets consume tokens via the theme or active palette, never hardcoded hex.
+ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
+  final p =
+      brightness == Brightness.dark ? DuodlePalette.dark : DuodlePalette.light;
+
+  final scheme = ColorScheme(
+    brightness: brightness,
+    primary: p.primary,
+    onPrimary: p.onPrimary,
+    secondary: p.olive,
+    onSecondary: p.ink,
+    surface: p.surface,
+    onSurface: p.ink,
+    surfaceContainerHighest: p.surfaceSecondary,
+    onSurfaceVariant: p.inkMuted,
+    error: p.error,
+    onError: p.onPrimary,
+    outline: p.outline,
+    outlineVariant: p.outlineDecorative,
   );
 
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: AppColors.background,
+    scaffoldBackgroundColor: p.background,
     fontFamily: 'Gaegu',
   );
 
   return base.copyWith(
     textTheme: base.textTheme.apply(
-      displayColor: AppColors.ink,
-      bodyColor: AppColors.ink,
+      displayColor: p.ink,
+      bodyColor: p.ink,
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.background,
-      foregroundColor: AppColors.ink,
+    appBarTheme: AppBarTheme(
+      backgroundColor: p.background,
+      foregroundColor: p.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      systemOverlayStyle: brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       titleTextStyle: TextStyle(
         fontFamily: 'GochiHand',
         fontSize: 26,
         fontWeight: FontWeight.w400,
-        color: AppColors.ink,
+        color: p.ink,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -56,9 +63,7 @@ ThemeData buildAppTheme() {
       overlayColor: WidgetStateProperty.all(Colors.transparent),
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
-          color: states.contains(WidgetState.selected)
-              ? AppColors.primary
-              : AppColors.inkMuted,
+          color: states.contains(WidgetState.selected) ? p.primary : p.inkMuted,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
@@ -66,16 +71,14 @@ ThemeData buildAppTheme() {
           fontFamily: 'Gaegu',
           fontWeight: FontWeight.w700,
           fontSize: 14,
-          color: states.contains(WidgetState.selected)
-              ? AppColors.primary
-              : AppColors.inkMuted,
+          color: states.contains(WidgetState.selected) ? p.primary : p.inkMuted,
         ),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.onPrimary,
+        backgroundColor: p.primary,
+        foregroundColor: p.onPrimary,
         minimumSize: const Size(0, AppSpacing.minTouchTarget),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -88,8 +91,8 @@ ThemeData buildAppTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        side: const BorderSide(color: AppColors.primary, width: 1.5),
+        foregroundColor: p.primary,
+        side: BorderSide(color: p.primary, width: 1.5),
         minimumSize: const Size(0, AppSpacing.minTouchTarget),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -102,7 +105,7 @@ ThemeData buildAppTheme() {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: AppColors.primary,
+        foregroundColor: p.primary,
         minimumSize: const Size(0, AppSpacing.minTouchTarget),
         textStyle: const TextStyle(
           fontFamily: 'Gaegu',
@@ -113,61 +116,61 @@ ThemeData buildAppTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: AppColors.surface,
-      hintStyle: const TextStyle(color: AppColors.inkMuted),
-      labelStyle: const TextStyle(color: AppColors.ink),
+      fillColor: p.surface,
+      hintStyle: TextStyle(color: p.inkMuted),
+      labelStyle: TextStyle(color: p.ink),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.l,
         vertical: AppSpacing.m,
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-        borderSide: const BorderSide(color: AppColors.outlineDecorative),
+        borderSide: BorderSide(color: p.outlineDecorative),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-        borderSide: const BorderSide(color: AppColors.outlineDecorative),
+        borderSide: BorderSide(color: p.outlineDecorative),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderSide: BorderSide(color: p.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-        borderSide: const BorderSide(color: AppColors.error),
+        borderSide: BorderSide(color: p.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        borderSide: BorderSide(color: p.error, width: 1.5),
       ),
       disabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
-        borderSide: const BorderSide(color: AppColors.outlineDecorative),
+        borderSide: BorderSide(color: p.outlineDecorative),
       ),
     ),
-    dividerTheme: const DividerThemeData(
-      color: AppColors.outlineDecorative,
+    dividerTheme: DividerThemeData(
+      color: p.outlineDecorative,
       thickness: 1,
       space: 1,
     ),
-    snackBarTheme: const SnackBarThemeData(
-      backgroundColor: AppColors.ink,
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: p.inverseSurface,
       contentTextStyle: TextStyle(
         fontFamily: 'Gaegu',
         fontSize: 15,
-        color: AppColors.onPrimary,
+        color: p.onInverseSurface,
       ),
       behavior: SnackBarBehavior.floating,
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: AppColors.surface,
+      backgroundColor: p.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.surface,
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppSpacing.cardRadius),
         ),
@@ -181,7 +184,7 @@ ThemeData buildAppTheme() {
 /// re-exported here so existing imports keep working.
 
 /// Single reusable theme class for every dart file (PRD-Design section 4
-/// tokens). Widgets consume these tokens, never hardcoded values.
+/// tokens). Color and text-style getters delegate to [AppColors.current].
 abstract final class DuodleTheme {
   // Fonts
   static const String fontDisplay = 'GochiHand';
@@ -191,42 +194,48 @@ abstract final class DuodleTheme {
   static const String fontMono = 'monospace';
   static const String fontBody = 'Gaegu';
 
-  // Colors
-  static const Color paper = Color(0xFFFFF8EE);
-  static const Color sheet = Color(0xFFFFFCF6);
-  static const Color vanilla = Color(0xFFF4E6D3);
-  static const Color background = paper;
-  static const Color surface = sheet;
-  static const Color surfaceSecondary = vanilla;
-  static const Color clay = Color(0xFFA34E37);
-  static const Color primary = clay;
-  static const Color onPrimary = Color(0xFFFFFFFF);
-  static const Color peach = Color(0xFFEAB49B);
-  static const Color honey = Color(0xFFEBC47D);
-  static const Color olive = Color(0xFFB5B89A);
-  static const Color sage = Color(0xFFCBD3B1);
-  static const Color blush = Color(0xFFEDC3AC);
-  static const Color rose = Color(0xFFD9A49D);
-  static const Color ink = Color(0xFF382D28);
-  static const Color muted = Color(0xFF6F5B50);
-  static const Color inkMuted = muted;
-  static const Color line = Color(0xFFDBC8B4);
-  static const Color outlineDecorative = line;
-  static const Color outline = Color(0xFF8B7564);
-  static const Color success = Color(0xFF426448);
-  static const Color error = Color(0xFFA02F32);
-  static const Color warning = Color(0xFF78531F);
+  // Colors (active palette)
+  static Color get paper => AppColors.current.background;
+  static Color get sheet => AppColors.current.surface;
+  static Color get vanilla => AppColors.current.surfaceSecondary;
+  static Color get background => AppColors.current.background;
+  static Color get surface => AppColors.current.surface;
+  static Color get surfaceSecondary => AppColors.current.surfaceSecondary;
+  static Color get clay => AppColors.current.primary;
+  static Color get primary => AppColors.current.primary;
+  static Color get onPrimary => AppColors.current.onPrimary;
+  static Color get peach => AppColors.current.peach;
+  static Color get honey => AppColors.current.honey;
+  static Color get olive => AppColors.current.olive;
+  static Color get sage => AppColors.current.sage;
+  static Color get blush => AppColors.current.blush;
+  static Color get rose => AppColors.current.rose;
+  static Color get ink => AppColors.current.ink;
+  static Color get muted => AppColors.current.inkMuted;
+  static Color get inkMuted => AppColors.current.inkMuted;
+  static Color get line => AppColors.current.outlineDecorative;
+  static Color get outlineDecorative => AppColors.current.outlineDecorative;
+  static Color get outline => AppColors.current.outline;
+  static Color get success => AppColors.current.success;
+  static Color get error => AppColors.current.error;
+  static Color get warning => AppColors.current.warning;
 
   // Illustration/demo palette
-  static const Color creamCard = Color(0xFFF1E5CE);
-  static const Color oliveCard = Color(0xFFE2E5D2);
-  static const Color butterCard = Color(0xFFF3DFB7);
-  static const Color postcardInner1 = Color(0xFFE9DDBB);
-  static const Color postcardInner2 = Color(0xFFECD2AC);
-  static const Color leafDark = Color(0xFF647354);
-  static const Color honeyDark = Color(0xFFAD741E);
-  static const Color sageDark = Color(0xFF829174);
-  static const Color forestDark = Color(0xFF596F5A);
+  static Color get creamCard => AppColors.current.creamCard;
+  static Color get oliveCard => AppColors.current.oliveCard;
+  static Color get butterCard => AppColors.current.butterCard;
+  static Color get postcardInner1 => AppColors.current.postcardInner1;
+  static Color get postcardInner2 => AppColors.current.postcardInner2;
+  static Color get leafDark => AppColors.current.leafDark;
+  static Color get honeyDark => AppColors.current.honeyDark;
+  static Color get sageDark => AppColors.current.sageDark;
+  static Color get forestDark => AppColors.current.forestDark;
+
+  // Contrast-safe utility surfaces
+  static Color get scrim => AppColors.current.scrim;
+  static Color get inverseSurface => AppColors.current.inverseSurface;
+  static Color get onInverseSurface => AppColors.current.onInverseSurface;
+  static Color get avatarBg => AppColors.current.avatarBg;
 
   // Spacing
   static const double xs = 4;
@@ -245,14 +254,14 @@ abstract final class DuodleTheme {
   static const SizedBox smallGap = SizedBox(height: s);
 
   // Text styles — scale from PRD-Design §4.2 / `01 Foundations`.
-  static const TextStyle script = TextStyle(
+  static TextStyle get script => TextStyle(
     fontFamily: fontDisplay,
     color: ink,
     height: 1.05,
   );
 
   /// Display · Gochi Hand 36/44 — anniversary, counter, headline.
-  static const TextStyle display1 = TextStyle(
+  static TextStyle get display1 => TextStyle(
     fontFamily: fontDisplay,
     fontSize: 36,
     height: 44 / 36,
@@ -260,7 +269,7 @@ abstract final class DuodleTheme {
   );
 
   /// Heading 1 · Gochi Hand 30/40 — page title.
-  static const TextStyle h1 = TextStyle(
+  static TextStyle get h1 => TextStyle(
     fontFamily: fontDisplay,
     fontSize: 30,
     height: 40 / 30,
@@ -268,7 +277,7 @@ abstract final class DuodleTheme {
   );
 
   /// Heading 2 · Gaegu Bold 22/30 — section title.
-  static const TextStyle h2 = TextStyle(
+  static TextStyle get h2 => TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.w700,
     fontSize: 22,
@@ -277,7 +286,7 @@ abstract final class DuodleTheme {
   );
 
   /// Title · Gaegu Bold 18/26 — item and card titles.
-  static const TextStyle title = TextStyle(
+  static TextStyle get title => TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.w700,
     fontSize: 18,
@@ -286,7 +295,7 @@ abstract final class DuodleTheme {
   );
 
   /// Body · Gaegu Regular 16/26 — letters, descriptions, forms.
-  static const TextStyle body = TextStyle(
+  static TextStyle get body => TextStyle(
     fontFamily: fontBody,
     fontSize: 16,
     height: 26 / 16,
@@ -294,7 +303,7 @@ abstract final class DuodleTheme {
   );
 
   /// Button · Gaegu Bold 16/24.
-  static const TextStyle button = TextStyle(
+  static TextStyle get button => TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.w700,
     fontSize: 16,
@@ -311,7 +320,7 @@ abstract final class DuodleTheme {
   );
 
   /// Caption · Gaegu Bold 14/21 — dates and metadata.
-  static const TextStyle caption = TextStyle(
+  static TextStyle get caption => TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.w700,
     fontSize: 14,
@@ -320,25 +329,25 @@ abstract final class DuodleTheme {
   );
 
   /// Code / sensitive text · system monospace 16/24.
-  static const TextStyle mono = TextStyle(
+  static TextStyle get mono => TextStyle(
     fontFamily: fontMono,
     fontSize: 16,
     height: 24 / 16,
     color: ink,
   );
 
-  static const TextStyle listTitle = TextStyle(
+  static TextStyle get listTitle => TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.bold,
     fontSize: 14,
     color: ink,
   );
-  static const TextStyle listSubtitle = TextStyle(
+  static TextStyle get listSubtitle => TextStyle(
     fontFamily: fontBody,
     fontSize: 13,
     color: muted,
   );
-  static const TextStyle sectionLabel = TextStyle(
+  static TextStyle get sectionLabel => TextStyle(
     fontFamily: fontBody,
     fontWeight: FontWeight.bold,
     fontSize: 13,
@@ -350,13 +359,13 @@ abstract final class DuodleTheme {
 /// Legacy global aliases used by existing code.
 const gap = DuodleTheme.gap;
 const smallGap = DuodleTheme.smallGap;
-const paper = DuodleTheme.paper;
-const sheet = DuodleTheme.sheet;
-const ink = DuodleTheme.ink;
-const muted = DuodleTheme.muted;
-const clay = DuodleTheme.clay;
-const line = DuodleTheme.line;
-const sage = DuodleTheme.sage;
-const blush = DuodleTheme.blush;
-const honey = DuodleTheme.honey;
-const script = DuodleTheme.script;
+Color get paper => DuodleTheme.paper;
+Color get sheet => DuodleTheme.sheet;
+Color get ink => DuodleTheme.ink;
+Color get muted => DuodleTheme.muted;
+Color get clay => DuodleTheme.clay;
+Color get line => DuodleTheme.line;
+Color get sage => DuodleTheme.sage;
+Color get blush => DuodleTheme.blush;
+Color get honey => DuodleTheme.honey;
+TextStyle get script => DuodleTheme.script;

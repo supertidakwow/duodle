@@ -107,7 +107,7 @@ class HomeScreen extends ConsumerWidget {
                         child: Row(
                           children: [
                             const _CoupleDots(),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right,
                               color: DuodleTheme.muted,
                             ),
@@ -137,13 +137,13 @@ class HomeScreen extends ConsumerWidget {
                   ExcludeSemantics(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
+                      children: [
                         Icon(Icons.wb_sunny_outlined,
                             size: 18, color: DuodleTheme.honey),
-                        SizedBox(width: DuodleTheme.m),
+                        const SizedBox(width: DuodleTheme.m),
                         Icon(Icons.favorite_outline,
                             size: 16, color: DuodleTheme.rose),
-                        SizedBox(width: DuodleTheme.m),
+                        const SizedBox(width: DuodleTheme.m),
                         Icon(Icons.edit_outlined,
                             size: 16, color: DuodleTheme.olive),
                       ],
@@ -249,7 +249,7 @@ class HomeScreen extends ConsumerWidget {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: DuodleTheme.vanilla,
                       shape: BoxShape.circle,
                     ),
@@ -352,7 +352,7 @@ class _CoupleDots extends StatelessWidget {
             child: Container(
               width: 30,
               height: 30,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: DuodleTheme.olive,
                 shape: BoxShape.circle,
               ),
@@ -455,7 +455,7 @@ class _PillButton extends StatelessWidget {
           )
         : OutlinedButton.styleFrom(
             foregroundColor: DuodleTheme.ink,
-            side: const BorderSide(color: DuodleTheme.line),
+            side: BorderSide(color: DuodleTheme.line),
             minimumSize: const Size(0, DuodleTheme.minTouchTarget),
             padding: const EdgeInsets.symmetric(horizontal: DuodleTheme.l),
             shape: RoundedRectangleBorder(

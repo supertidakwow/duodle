@@ -485,6 +485,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.27.3"
+  hive_ce:
+    dependency: "direct main"
+    description:
+      name: hive_ce
+      sha256: d453c86c2b4712a486a1b7550d1adfd1f3886f37aa26e14066753bda79ad3aef
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.26.7"
   hooks:
     dependency: transitive
     description:
@@ -589,6 +597,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.20.3"
+  isolate_channel:
+    dependency: transitive
+    description:
+      name: isolate_channel
+      sha256: b4789e9dc22ac2bced23d03329ea990a4a3856479e8be6c550d9b6be36ee0870
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.6.4"
   jni:
     dependency: transitive
     description:

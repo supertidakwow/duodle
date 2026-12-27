@@ -27,7 +27,7 @@ class PaperToggle extends StatelessWidget {
             color: value ? DuodleTheme.primary : DuodleTheme.line,
             borderRadius: BorderRadius.circular(13),
           ),
-          child: const CircleAvatar(
+          child: CircleAvatar(
             radius: 10,
             backgroundColor: DuodleTheme.onPrimary,
           ),

@@ -7,7 +7,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/duodle_app.dart';
+import 'app/theme/theme_mode_provider.dart';
 import 'core/config/supabase_env.dart';
+import 'core/data/local_store.dart';
+import 'core/diagnostics/error_reporter.dart';
 import 'app/router.dart';
 import 'core/notifications/push_service.dart';
 import 'core/session/session_controller.dart';
@@ -19,13 +22,22 @@ Future<void> backgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ErrorReporter.installGlobalHandlers();
+  try {
+    await LocalStore.init();
+  } catch (_) {
+    // Allow startup to continue even if local storage init fails early.
+  }
   if (!SupabaseEnv.configured) {
     runApp(const MissingConfiguration());
     return;
   }
   await Firebase.initializeApp();
   FirebaseMessaging.onBackgroundMessage(backgroundHandler);
-  final container = ProviderContainer();
+  final savedThemeMode = await loadSavedThemeMode();
+  final container = ProviderContainer(
+    overrides: [initialThemeModeProvider.overrideWithValue(savedThemeMode)],
+  );
   await Supabase.initialize(
     url: SupabaseEnv.url,
     publishableKey: SupabaseEnv.key,

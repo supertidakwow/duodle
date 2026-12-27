@@ -69,7 +69,7 @@ class _NoticeStripState extends ConsumerState<NoticeStrip> {
                 : Semantics(
                     liveRegion: true,
                     child: ColoredBox(
-                      color: DuodleTheme.ink,
+                      color: DuodleTheme.inverseSurface,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: 3,
@@ -78,9 +78,9 @@ class _NoticeStripState extends ConsumerState<NoticeStrip> {
                         child: Text(
                           _message!,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             inherit: false,
-                            color: DuodleTheme.surface,
+                            color: DuodleTheme.onInverseSurface,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             height: 1.2,

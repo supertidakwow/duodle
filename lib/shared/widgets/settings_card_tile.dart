@@ -43,7 +43,7 @@ class SettingsCardTile extends StatelessWidget {
                 Container(
                   width: 34,
                   height: 34,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: DuodleTheme.vanilla,
                     shape: BoxShape.circle,
                   ),
@@ -80,7 +80,7 @@ class TileChevron extends StatelessWidget {
   const TileChevron({super.key});
 
   @override
-  Widget build(BuildContext context) => const Icon(
+  Widget build(BuildContext context) => Icon(
     Icons.chevron_right,
     size: 18,
     color: DuodleTheme.muted,

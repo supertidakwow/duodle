@@ -1,7 +1,7 @@
 name: duodle
 description: "Duodle — A little world, drawn by two."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.2+1
 
 environment:
   sdk: ^3.14.0
@@ -31,6 +31,7 @@ dependencies:
   supabase_flutter: ^2.9.0
   connectivity_plus: ^7.3.2
   crypto: ^3.0.8
+  hive_ce: ^2.26.7
 
 dev_dependencies:
   flutter_test:
@@ -40,6 +41,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/logo-duodle.png
 
   fonts:
     - family: Gaegu

@@ -20,7 +20,7 @@ class _WidgetPreviewState extends ConsumerState<WidgetPreviewScreen> {
   }
   @override
   Widget build(BuildContext context) => PaperPage('Widget layar utama', [
-    const Text(
+    Text(
       'Pilih tampilan untuk melihat pratinjau.',
       style: TextStyle(color: muted),
     ),

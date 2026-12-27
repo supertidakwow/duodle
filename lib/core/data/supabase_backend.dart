@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:synchronized/synchronized.dart';
@@ -7,19 +8,23 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     hide AuthException, PostgrestException;
 
 import 'errors.dart';
+import '../diagnostics/error_reporter.dart';
 import 'local_journal.dart';
+import 'local_store.dart';
 import '../media/room_keys.dart';
 import '../notifications/push_service.dart';
 
 import 'backend.dart';
 import 'models.dart';
 
-/// Supabase-backed repository: auth, profiles, room membership, pairing RPCs
-/// Kenangan dienkripsi lokal. Konten lain hanya tersedia dalam sesi ini.
+/// Supabase-backed repository: auth, profiles, room membership, pairing RPCs.
+/// Kenangan dienkripsi lokal via MemoryVault; konten lain & cache sesi
+/// disimpan di Hive CE agar tetap tersedia offline-first.
 class SupabaseBackend implements DuodleBackend {
-  SupabaseBackend(this._client);
+  SupabaseBackend(this._client, {this._storeRoot});
 
   final SupabaseClient _client;
+  final Directory? _storeRoot;
   LocalJournal? _journal;
   final _roomLock = Lock();
   LocalJournal get _content {
@@ -32,17 +37,173 @@ class SupabaseBackend implements DuodleBackend {
     return journal;
   }
 
+  Future<Box<String>> _accountBox(String uid) =>
+      LocalStore.openBox(LocalStore.accountBoxName(uid), root: _storeRoot);
+
+  Future<void> _cacheAccount(
+    String uid,
+    String key,
+    Map<String, dynamic>? value,
+  ) async {
+    try {
+      final box = await _accountBox(uid);
+      if (value == null) {
+        await box.delete(key);
+      } else {
+        await box.putJson(key, value);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistFlags() async {
+    final uid = _me?.id ?? _uid;
+    if (uid == null) return;
+    await _cacheAccount(uid, 'flags', {
+      'moodVisible': _moodVisible,
+      'notificationPreview': _notificationPreview,
+      'vibration': _vibration,
+      'appLockEnabled': _appLockEnabled,
+    });
+  }
+
+  Future<void> _persistPrefs(String uid) => _cacheAccount(uid, 'prefs', {
+    'enabled': [for (final c in _prefs) c.name],
+  });
+
+  Future<void> _persistProfile(UserProfile profile) =>
+      _cacheAccount(profile.id, 'profile', _userToMap(profile));
+
+  Future<void> _loadCachedAccount(String uid) async {
+    try {
+      final box = await _accountBox(uid);
+      final flags = box.getJson('flags');
+      if (flags != null) {
+        _moodVisible = flags['moodVisible'] as bool? ?? _moodVisible;
+        _notificationPreview =
+            flags['notificationPreview'] as bool? ?? _notificationPreview;
+        _vibration = flags['vibration'] as bool? ?? _vibration;
+        _appLockEnabled = flags['appLockEnabled'] as bool? ?? _appLockEnabled;
+      }
+      final prefsMap = box.getJson('prefs');
+      if (prefsMap != null && prefsMap['enabled'] is List) {
+        final names = (prefsMap['enabled'] as List).whereType<String>().toSet();
+        _prefs = {
+          for (final c in NotificationCategory.values)
+            if (names.contains(c.name)) c,
+        };
+      }
+    } catch (_) {}
+  }
+
+  Future<UserProfile> _fetchProfile(User user) async {
+    final row = await _client
+        .from('profiles')
+        .select()
+        .eq('user_id', user.id)
+        .maybeSingle();
+    return row == null
+        ? UserProfile(
+            id: user.id,
+            displayName: 'Pengguna Duodle',
+            email: user.email ?? '',
+          )
+        : UserProfile(
+            id: user.id,
+            displayName: row['display_name'] as String? ?? 'Pengguna Duodle',
+            email: user.email ?? '',
+            username: row['username'] as String?,
+          );
+  }
+
+  Future<Map<String, dynamic>> _pairingRpc(
+    String fn, [
+    Map<String, dynamic>? params,
+  ]) async {
+    final data = params == null
+        ? await _client.rpc(fn)
+        : await _client.rpc(fn, params: params);
+    if (data is! Map) {
+      throw FormatException('Unexpected $fn response: ${data.runtimeType}');
+    }
+    final map = data.cast<String, dynamic>();
+    if (map['ok'] != true) _pairingError(map['error']);
+    return map;
+  }
+
+  static Map<String, dynamic> _userToMap(UserProfile u) => {
+    'id': u.id,
+    'displayName': u.displayName,
+    'email': u.email,
+    'username': u.username,
+    'avatarColor': u.avatarColor,
+  };
+
+  static UserProfile _userFromMap(Map<String, dynamic> m) => UserProfile(
+    id: m['id'] as String,
+    displayName: (m['displayName'] as String?) ?? 'Pengguna Duodle',
+    email: (m['email'] as String?) ?? '',
+    username: m['username'] as String?,
+    avatarColor: m['avatarColor'] as int?,
+  );
+
+  static Map<String, dynamic> _coupleToMap(Couple c) => {
+    'id': c.id,
+    'state': c.state.name,
+    'relationshipStartDate': c.relationshipStartDate?.toIso8601String(),
+    'partnerId': c.partnerId,
+    'partnerName': c.partnerName,
+  };
+
+  static Couple _coupleFromMap(Map<String, dynamic> m) => Couple(
+    id: m['id'] as String,
+    state: CoupleState.values.firstWhere(
+      (s) => s.name == m['state'],
+      orElse: () => CoupleState.pending,
+    ),
+    relationshipStartDate: _dateOf(m['relationshipStartDate']),
+    partnerId: m['partnerId'] as String?,
+    partnerName: m['partnerName'] as String?,
+  );
+
   @override
   bool get memoryReadFailed => _journal?.vault.readFailed ?? false;
 
+  bool _moodVisible = true;
+  bool _notificationPreview = false;
+  bool _vibration = true;
+  bool _appLockEnabled = false;
+
   @override
-  bool moodVisible = true;
+  bool get moodVisible => _moodVisible;
   @override
-  bool notificationPreview = false;
+  set moodVisible(bool value) {
+    _moodVisible = value;
+    unawaited(_persistFlags());
+  }
+
   @override
-  bool vibration = true;
+  bool get notificationPreview => _notificationPreview;
   @override
-  bool appLockEnabled = false;
+  set notificationPreview(bool value) {
+    _notificationPreview = value;
+    unawaited(_persistFlags());
+  }
+
+  @override
+  bool get vibration => _vibration;
+  @override
+  set vibration(bool value) {
+    _vibration = value;
+    unawaited(_persistFlags());
+  }
+
+  @override
+  bool get appLockEnabled => _appLockEnabled;
+  @override
+  set appLockEnabled(bool value) {
+    _appLockEnabled = value;
+    unawaited(_persistFlags());
+  }
 
   UserProfile? _me;
   final Map<String, UserProfile> _users = {};
@@ -85,6 +246,31 @@ class SupabaseBackend implements DuodleBackend {
 
   // ── Auth ──────────────────────────────────────────────────────────────────
 
+  static AuthException mapAuthError(AuthApiException e) {
+    final code = (e.code ?? '').toLowerCase();
+    final msg = e.message.toLowerCase();
+    if (code == 'email_not_confirmed' || msg.contains('email not confirmed')) {
+      return AuthException(
+        'EMAIL_NOT_CONFIRMED',
+        'Email belum diverifikasi. Cek kotak masuk untuk tautan verifikasi.',
+      );
+    }
+    if (code == 'user_already_exists' || code == 'email_exists') {
+      return AuthException(
+        'EMAIL_TAKEN',
+        'Email ini sudah terdaftar.',
+      );
+    }
+    if (code == 'invalid_credentials' ||
+        msg.contains('invalid login credentials')) {
+      return AuthException(
+        'INVALID_CREDENTIALS',
+        'Email atau kata sandi salah.',
+      );
+    }
+    return AuthException(e.code ?? 'AUTH', e.message);
+  }
+
   @override
   Future<UserProfile> register({
     required String email,
@@ -98,9 +284,9 @@ class SupabaseBackend implements DuodleBackend {
         data: {'display_name': displayName.trim()},
       );
       final user = res.user;
-      if (user == null) {
+      if (user == null || res.session == null) {
         throw AuthException(
-          'EMAIL_CONFIRM_REQUIRED',
+          'EMAIL_NOT_CONFIRMED',
           'Cek email untuk menyelesaikan pendaftaran.',
         );
       }
@@ -110,21 +296,20 @@ class SupabaseBackend implements DuodleBackend {
         email: user.email ?? email.trim().toLowerCase(),
         username: _handleFor(displayName),
       );
-      // The signup trigger inserts the profile row; fill it only with a
-      if (res.session != null) {
-        await _client
-            .from('profiles')
-            .update({
-              'display_name': profile.displayName,
-              'username': profile.username,
-            })
-            .eq('user_id', user.id);
-      }
+      // The signup trigger inserts the profile row; update display_name/username.
+      await _client
+          .from('profiles')
+          .update({
+            'display_name': profile.displayName,
+            'username': profile.username,
+          })
+          .eq('user_id', user.id);
       _me = profile;
       _users[profile.id] = profile;
+      await _persistProfile(profile);
       return profile;
     } on AuthApiException catch (e) {
-      throw AuthException(e.code ?? 'AUTH', e.message);
+      throw mapAuthError(e);
     }
   }
 
@@ -139,55 +324,45 @@ class SupabaseBackend implements DuodleBackend {
         password: password,
       );
       final user = res.user!;
-      final row = await _client
-          .from('profiles')
-          .select()
-          .eq('user_id', user.id)
-          .maybeSingle();
-      final profile = row == null
-          ? UserProfile(
-              id: user.id,
-              displayName: 'Pengguna Duodle',
-              email: user.email ?? '',
-            )
-          : UserProfile(
-              id: user.id,
-              displayName: row['display_name'] as String? ?? 'Pengguna Duodle',
-              email: user.email ?? '',
-              username: row['username'] as String?,
-            );
+      final profile = await _fetchProfile(user);
       _me = profile;
       _users[profile.id] = profile;
+      await _persistProfile(profile);
       await syncRoom();
       await _loadPreferences();
       return profile;
     } on AuthApiException catch (e) {
-      throw AuthException(e.code ?? 'AUTH', e.message);
+      throw mapAuthError(e);
     }
   }
 
-  /// The SDK restores its session; expose the profile for room resolution.
+  /// The SDK restores its session; falls back to cached Hive profile offline.
   @override
   Future<UserProfile?> restoredUser() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;
-    final row = await _client
-        .from('profiles')
-        .select()
-        .eq('user_id', user.id)
-        .maybeSingle();
-    final profile = row == null
-        ? UserProfile(
-            id: user.id,
-            displayName: 'Pengguna Duodle',
-            email: user.email ?? '',
-          )
-        : UserProfile(
-            id: user.id,
-            displayName: row['display_name'] as String? ?? 'Pengguna Duodle',
-            email: user.email ?? '',
-            username: row['username'] as String?,
-          );
+    await _loadCachedAccount(user.id);
+    UserProfile profile;
+    try {
+      profile = await _fetchProfile(user);
+      await _persistProfile(profile);
+    } catch (e, st) {
+      ErrorReporter.recordError('backend.restored_user', e, st);
+      final cached = await _accountBox(user.id)
+          .then((box) => box.getJson('profile'))
+          .catchError((_) => null);
+      if (cached != null) {
+        profile = _userFromMap(cached);
+      } else {
+        final fallbackName =
+            user.userMetadata?['display_name'] as String? ?? 'Pengguna Duodle';
+        profile = UserProfile(
+          id: user.id,
+          displayName: fallbackName,
+          email: user.email ?? '',
+        );
+      }
+    }
     _me = profile;
     _users[profile.id] = profile;
     return profile;
@@ -235,6 +410,16 @@ class SupabaseBackend implements DuodleBackend {
         // Proceed to clear local private state even offline or after user deletion.
       }
     } finally {
+      final uid = _me?.id ?? _uid;
+      await _journal?.close();
+      if (uid != null) {
+        try {
+          await LocalStore.deleteBox(
+            LocalStore.accountBoxName(uid),
+            root: _storeRoot,
+          );
+        } catch (_) {}
+      }
       _me = null;
       _journal = null;
       _couple = null;
@@ -252,67 +437,111 @@ class SupabaseBackend implements DuodleBackend {
   Future<void> _syncRoom() async {
     final uid = _uid;
     if (uid == null) return;
-    final membership = await _client
-        .from('couple_members')
-        .select('couple_id, slot')
-        .eq('user_id', uid)
-        .isFilter('left_at', null)
-        .maybeSingle();
-    if (membership == null) {
-      _journal = null;
-      _couple = null;
-      return;
-    }
-    final coupleId = membership['couple_id'] as String;
-    final room = await _client
-        .from('couples')
-        .select()
-        .eq('id', coupleId)
-        .single();
-    final members = await _client
-        .from('couple_members')
-        .select('user_id, slot')
-        .eq('couple_id', coupleId)
-        .isFilter('left_at', null);
-    String? partnerId;
-    for (final m in members) {
-      final id = m['user_id'] as String;
-      if (id != uid) partnerId = id;
-    }
-    String? partnerName;
-    if (partnerId != null) {
-      final row = await _client
-          .from('profiles')
-          .select()
-          .eq('user_id', partnerId)
+    try {
+      final membership = await _client
+          .from('couple_members')
+          .select('couple_id, slot')
+          .eq('user_id', uid)
+          .isFilter('left_at', null)
           .maybeSingle();
-      if (row != null) {
-        final p = _profileOf(row);
-        _users[p.id] = p;
-        partnerName = p.displayName;
+      if (membership == null) {
+        await _journal?.purge();
+        _journal = null;
+        _couple = null;
+        await _cacheAccount(uid, 'couple', null);
+        await _cacheAccount(uid, 'partner', null);
+        return;
+      }
+      final coupleId = membership['couple_id'] as String;
+      final room = await _client
+          .from('couples')
+          .select()
+          .eq('id', coupleId)
+          .single();
+      final members = await _client
+          .from('couple_members')
+          .select('user_id, slot')
+          .eq('couple_id', coupleId)
+          .isFilter('left_at', null);
+      String? partnerId;
+      for (final m in members) {
+        final id = m['user_id'] as String;
+        if (id != uid) partnerId = id;
+      }
+      UserProfile? partnerProfile;
+      if (partnerId != null) {
+        final row = await _client
+            .from('profiles')
+            .select()
+            .eq('user_id', partnerId)
+            .maybeSingle();
+        if (row != null) {
+          partnerProfile = _profileOf(row);
+          _users[partnerProfile.id] = partnerProfile;
+        }
+      }
+      if (uid != _uid) return;
+      final couple = Couple(
+        id: coupleId,
+        state: switch (room['status'] as String?) {
+          'active' => CoupleState.active,
+          'ended' => CoupleState.revoked,
+          _ => CoupleState.pending,
+        },
+        relationshipStartDate: _dateOf(room['relationship_date']),
+        partnerId: partnerId,
+        partnerName: partnerProfile?.displayName,
+      );
+      await _cacheAccount(uid, 'couple', _coupleToMap(couple));
+      await _cacheAccount(
+        uid,
+        'partner',
+        partnerProfile == null ? null : _userToMap(partnerProfile),
+      );
+      await _openJournal(uid, coupleId);
+      if (uid != _uid) return;
+      _couple = couple;
+    } catch (e, st) {
+      ErrorReporter.recordError('backend.sync_room', e, st);
+      // Offline fallback: restore cached room + partner + local Hive journal.
+      try {
+        final box = await _accountBox(uid);
+        final cachedCouple = box.getJson('couple');
+        if (cachedCouple == null) {
+          _couple = null;
+          return;
+        }
+        final cachedPartner = box.getJson('partner');
+        if (cachedPartner != null) {
+          final p = _userFromMap(cachedPartner);
+          _users[p.id] = p;
+        }
+        final couple = _coupleFromMap(cachedCouple);
+        await _openJournal(uid, couple.id);
+        if (uid != _uid) return;
+        _couple = couple;
+      } catch (_) {
+        _couple = null;
       }
     }
-    if (uid != _uid) return;
+  }
+
+  Future<void> _openJournal(String uid, String coupleId) async {
     if (_journal?.vault.user != uid || _journal?.vault.room != coupleId) {
-      final journal = LocalJournal(RoomKeys(_client, uid, coupleId).vault);
+      final journal = LocalJournal(
+        RoomKeys(_client, uid, coupleId).vault,
+        storeRoot: _storeRoot,
+      );
       await journal.restore();
-      if (uid != _uid) return;
+      if (uid != _uid) {
+        await journal.close();
+        return;
+      }
+      await _journal?.close();
       _journal = journal;
     } else if (_journal!.vault.readFailed) {
       await _journal!.restore();
-      if (uid != _uid) return;
     }
-    _couple = Couple(
-      id: coupleId,
-      state: switch (room['status'] as String?) {
-        'active' => CoupleState.active,
-        'ended' => CoupleState.revoked,
-        _ => CoupleState.pending,
-      },
-      relationshipStartDate: _dateOf(room['relationship_date']),
-      partnerId: partnerId,
-      partnerName: partnerName,
-    );
   }
 
   @override
@@ -325,6 +554,7 @@ class SupabaseBackend implements DuodleBackend {
   void updateProfile(UserProfile user) {
     _users[user.id] = user;
     if (_me?.id == user.id) _me = user;
+    unawaited(_persistProfile(user));
     // Fire-and-forget; RLS limits the row to its owner.
     unawaited(
       _client
@@ -337,9 +567,7 @@ class SupabaseBackend implements DuodleBackend {
 
   @override
   Future<InviteInfo> createInvite(UserProfile creator) async {
-    final data = await _client.rpc('create_pairing_invite');
-    final map = (data as Map).cast<String, dynamic>();
-    if (map['ok'] != true) _pairingError(map['error']);
+    final map = await _pairingRpc('create_pairing_invite');
     final invite = InviteInfo(
       code: map['code'] as String,
       expiresAt: DateTime.parse(map['expires_at'] as String).toLocal(),
@@ -360,12 +588,10 @@ class SupabaseBackend implements DuodleBackend {
   @override
   Future<InvitePreview> previewInvite(String code) async {
     final normalized = code.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
-    final data = await _client.rpc(
+    final map = await _pairingRpc(
       'preview_pairing_invite',
-      params: {'p_code': normalized},
+      {'p_code': normalized},
     );
-    final map = (data as Map).cast<String, dynamic>();
-    if (map['ok'] != true) _pairingError(map['error']);
     _inviteIds[normalized] = map['invite_id'] as String;
     return InvitePreview(
       inviterName: map['inviter_name'] as String? ?? 'Pasanganmu',
@@ -386,12 +612,10 @@ class SupabaseBackend implements DuodleBackend {
         'Kode belum diperiksa. Masukkan ulang kodenya.',
       );
     }
-    final data = await _client.rpc(
+    await _pairingRpc(
       'accept_pairing_invite',
-      params: {'p_code': normalized, 'p_invite_id': inviteId},
+      {'p_code': normalized, 'p_invite_id': inviteId},
     );
-    final map = (data as Map).cast<String, dynamic>();
-    if (map['ok'] != true) _pairingError(map['error']);
     _inviteIds.remove(normalized);
     await syncRoom();
     final couple = _couple;
@@ -417,9 +641,8 @@ class SupabaseBackend implements DuodleBackend {
   Future<void> unpair(UserProfile user) async {
     final coupleId = _couple?.id;
     if (coupleId == null) return;
-    final data = await _client.rpc('unpair', params: {'p_couple_id': coupleId});
-    final map = (data as Map).cast<String, dynamic>();
-    if (map['ok'] != true) _pairingError(map['error']);
+    await _pairingRpc('unpair', {'p_couple_id': coupleId});
+    await _journal?.purge();
     _journal = null;
     _couple = null;
     _invite = null;
@@ -472,6 +695,8 @@ class SupabaseBackend implements DuodleBackend {
         continue;
       }
       if (response.status == 200 && data is Map && data['ok'] == true) {
+        await _journal?.purge();
+        _journal = null;
         return (data['status'] ?? 'deleted').toString();
       }
       throw StateError('Gagal menghapus akun. Coba lagi nanti.');
@@ -486,20 +711,25 @@ class SupabaseBackend implements DuodleBackend {
   Future<void> _loadPreferences() async {
     final uid = _uid;
     if (uid == null) return;
-    final rows = await _client
-        .from('notification_preferences')
-        .select('category, enabled')
-        .eq('user_id', uid);
-    final prefs = <NotificationCategory>{};
-    for (final row in rows) {
-      if (row['enabled'] != true) continue;
-      for (final c in NotificationCategory.values) {
-        if (c.name == row['category']) prefs.add(c);
+    try {
+      final rows = await _client
+          .from('notification_preferences')
+          .select('category, enabled')
+          .eq('user_id', uid);
+      final prefs = <NotificationCategory>{};
+      for (final row in rows) {
+        if (row['enabled'] != true) continue;
+        for (final c in NotificationCategory.values) {
+          if (c.name == row['category']) prefs.add(c);
+        }
       }
+      // Absent rows mean the schema default (enabled).
+      if (rows.isEmpty) prefs.addAll(NotificationCategory.values);
+      _prefs = prefs;
+      await _persistPrefs(uid);
+    } catch (_) {
+      // Offline: retain cached preferences hydrated in _loadCachedAccount.
     }
-    // Absent rows mean the schema default (enabled).
-    if (rows.isEmpty) prefs.addAll(NotificationCategory.values);
-    _prefs = prefs;
   }
 
   @override
@@ -512,6 +742,7 @@ class SupabaseBackend implements DuodleBackend {
     bool enabled,
   ) {
     enabled ? _prefs.add(category) : _prefs.remove(category);
+    unawaited(_persistPrefs(userId));
     unawaited(
       _client
           .from('notification_preferences')

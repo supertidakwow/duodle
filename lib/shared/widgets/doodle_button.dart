@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_motion.dart';
-import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_theme.dart';
 
 /// PRD-Design component library: DoodleButton.
 enum DoodleButtonVariant { primary, secondary, text, destructive }
@@ -63,13 +63,13 @@ class _DoodleButtonState extends State<DoodleButton> {
         style: ElevatedButton.styleFrom(
           shape: const StadiumBorder(),
           elevation: 0,
-          backgroundColor: AppColorsFromVariant.primary,
-          foregroundColor: AppColorsFromVariant.onPrimary,
-          disabledBackgroundColor: AppColorsFromVariant.primary.withValues(
+          backgroundColor: DuodleTheme.primary,
+          foregroundColor: DuodleTheme.onPrimary,
+          disabledBackgroundColor: DuodleTheme.primary.withValues(
             alpha: 0.5,
           ),
         ),
-        child: buildChild(AppColorsFromVariant.onPrimary),
+        child: buildChild(DuodleTheme.onPrimary),
       ),
       DoodleButtonVariant.secondary => OutlinedButton(
         onPressed: disabled ? null : () => _tap(duration),
@@ -77,28 +77,28 @@ class _DoodleButtonState extends State<DoodleButton> {
           shape: const StadiumBorder(),
           side: BorderSide(
             color: disabled
-                ? AppColorsFromVariant.primary.withValues(alpha: 0.4)
-                : AppColorsFromVariant.primary,
+                ? DuodleTheme.primary.withValues(alpha: 0.4)
+                : DuodleTheme.primary,
           ),
         ),
-        child: buildChild(AppColorsFromVariant.primary),
+        child: buildChild(DuodleTheme.primary),
       ),
       DoodleButtonVariant.text => TextButton(
         onPressed: disabled ? null : () => _tap(duration),
-        child: buildChild(AppColorsFromVariant.primary),
+        child: buildChild(DuodleTheme.primary),
       ),
       DoodleButtonVariant.destructive => OutlinedButton(
         onPressed: disabled ? null : () => _tap(duration),
         style: OutlinedButton.styleFrom(
           shape: const StadiumBorder(),
-          foregroundColor: AppColorsFromVariant.error,
+          foregroundColor: DuodleTheme.error,
           side: BorderSide(
             color: disabled
-                ? AppColorsFromVariant.error.withValues(alpha: 0.4)
-                : AppColorsFromVariant.error,
+                ? DuodleTheme.error.withValues(alpha: 0.4)
+                : DuodleTheme.error,
           ),
         ),
-        child: buildChild(AppColorsFromVariant.error),
+        child: buildChild(DuodleTheme.error),
       ),
     };
 
@@ -119,11 +119,4 @@ class _DoodleButtonState extends State<DoodleButton> {
     });
     widget.onPressed?.call();
   }
-}
-
-/// Local alias so the widget compiles without extra imports at call sites.
-abstract final class AppColorsFromVariant {
-  static const Color primary = Color(0xFFA34E37);
-  static const Color onPrimary = Color(0xFFFFFFFF);
-  static const Color error = Color(0xFFA02F32);
 }

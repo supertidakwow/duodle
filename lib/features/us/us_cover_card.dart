@@ -116,7 +116,7 @@ class _UsCoverCardState extends ConsumerState<UsCoverCard> {
                 child: Image.memory(cover, fit: BoxFit.cover),
               )
             else
-              const Positioned.fill(
+              Positioned.fill(
                 child: ColoredBox(color: DuodleTheme.surface),
               ),
             if (hasCover)
@@ -127,8 +127,8 @@ class _UsCoverCardState extends ConsumerState<UsCoverCard> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        DuodleTheme.ink.withValues(alpha: 0.35),
-                        DuodleTheme.ink.withValues(alpha: 0.55),
+                        DuodleTheme.scrim.withValues(alpha: 0.35),
+                        DuodleTheme.scrim.withValues(alpha: 0.55),
                       ],
                     ),
                   ),
@@ -341,7 +341,7 @@ class _AvatarColumn extends StatelessWidget {
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            color: DuodleTheme.ink,
+            color: DuodleTheme.avatarBg,
             shape: BoxShape.circle,
             border: Border.all(
               color: onPhoto
@@ -389,7 +389,7 @@ class _CoverActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = onPhoto
-        ? DuodleTheme.ink.withValues(alpha: 0.35)
+        ? DuodleTheme.scrim.withValues(alpha: 0.45)
         : DuodleTheme.vanilla;
     final fg = onPhoto ? DuodleTheme.onPrimary : DuodleTheme.primary;
     return SizedBox(

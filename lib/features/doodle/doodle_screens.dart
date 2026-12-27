@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../shared/widgets/notice_strip.dart';
 import '../../core/config/feature_flags.dart';
@@ -25,9 +26,9 @@ import 'doodles_provider.dart';
 class SketchStroke {
   SketchStroke({
     required this.points,
-    this.color = DuodleTheme.ink,
+    Color? color,
     this.width = defaultWidth,
-  });
+  }) : color = color ?? DuodleTheme.ink;
 
   /// Stroke thickness as a fraction of the shorter canvas side, so it scales
   /// with the surface instead of being a fixed pixel value.
@@ -40,16 +41,17 @@ class SketchStroke {
 
 /// CustomPainter for normalized strokes on a paper surface.
 class SketchPainter extends CustomPainter {
-  const SketchPainter({
+  SketchPainter({
     required this.strokes,
-    this.background = DuodleTheme.sheet,
+    this.background,
     this.band = false,
     this.revision = 0,
-  });
+  }) : dark = AppColors.isDark;
 
   final List<SketchStroke> strokes;
-  final Color background;
+  final Color? background;
   final bool band;
+  final bool dark;
 
   /// Bump to force a repaint when [strokes] is mutated in place (live drawing).
   final int revision;
@@ -60,7 +62,10 @@ class SketchPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, Paint()..color = background);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = background ?? DuodleTheme.sheet,
+    );
     if (band) {
       canvas.drawRect(
         Rect.fromLTRB(
@@ -107,6 +112,7 @@ class SketchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SketchPainter oldDelegate) =>
+      oldDelegate.dark != dark ||
       oldDelegate.revision != revision ||
       !identical(oldDelegate.strokes, strokes) ||
       oldDelegate.band != band ||
@@ -114,7 +120,7 @@ class SketchPainter extends CustomPainter {
 }
 
 /// Brush palette — DuodleTheme tokens only, never new hex.
-const _brushes = <(String, Color)>[
+List<(String, Color)> get _brushes => <(String, Color)>[
   ('Tinta', DuodleTheme.ink),
   ('Terakota', DuodleTheme.primary),
   ('Zaitun', DuodleTheme.leafDark),
@@ -377,7 +383,7 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
                     IconButton(
                       tooltip: 'Tutup',
                       onPressed: disabled ? null : _close,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close,
                         size: 24,
                         color: DuodleTheme.ink,
@@ -394,7 +400,7 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
                     IconButton(
                       tooltip: 'Buku Main',
                       onPressed: disabled ? null : () => context.push('/us/games'),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.extension_outlined,
                         size: 24,
                         color: DuodleTheme.ink,
@@ -403,7 +409,7 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
                     IconButton(
                       tooltip: 'Galeri coretan',
                       onPressed: disabled ? null : _openGallery,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.photo_library_outlined,
                         size: 24,
                         color: DuodleTheme.ink,
@@ -488,28 +494,28 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
                         onPressed: (_undo.isEmpty || disabled)
                             ? null
                             : _undoStroke,
-                        icon: const Icon(Icons.undo, color: DuodleTheme.ink),
+                        icon: Icon(Icons.undo, color: DuodleTheme.ink),
                       ),
                       IconButton(
                         tooltip: 'Ulangi',
                         onPressed: (_redo.isEmpty || disabled)
                             ? null
                             : _redoStroke,
-                        icon: const Icon(Icons.redo, color: DuodleTheme.ink),
+                        icon: Icon(Icons.redo, color: DuodleTheme.ink),
                       ),
                       IconButton(
                         tooltip: _erasing
                             ? 'Penghapus aktif'
                             : 'Penghapus',
                         isSelected: _erasing,
-                        selectedIcon: const Icon(
+                        selectedIcon: Icon(
                           Icons.auto_fix_normal,
                           color: DuodleTheme.primary,
                         ),
                         onPressed: disabled
                             ? null
                             : () => setState(() => _erasing = !_erasing),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.auto_fix_normal,
                           color: DuodleTheme.ink,
                         ),
@@ -519,7 +525,7 @@ class _DoodleCanvasScreenState extends ConsumerState<DoodleCanvasScreen> {
                         onPressed: (_strokes.isEmpty || disabled)
                             ? null
                             : _clearCanvas,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.delete_outline,
                           color: DuodleTheme.ink,
                         ),
@@ -706,7 +712,7 @@ class _SwatchButton extends StatelessWidget {
                   ),
                 ),
                 child: selected
-                    ? const Icon(
+                    ? Icon(
                         Icons.check,
                         size: 18,
                         color: DuodleTheme.onPrimary,
@@ -762,7 +768,7 @@ class _WidthButton extends StatelessWidget {
               child: Container(
                 width: 6 + width * 900,
                 height: 6 + width * 900,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: DuodleTheme.ink,
                   shape: BoxShape.circle,
                 ),
@@ -833,7 +839,7 @@ class DoodleGalleryScreen extends ConsumerWidget {
                   IconButton(
                     tooltip: 'Kembali',
                     onPressed: () => popOrGo(context, returnTo ?? '/home'),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back,
                       size: 24,
                       color: DuodleTheme.ink,
@@ -1019,7 +1025,7 @@ class _FilterPill extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (selected)
-                    const Icon(
+                    Icon(
                       Icons.check,
                       size: 14,
                       color: DuodleTheme.primary,
@@ -1203,7 +1209,7 @@ class DoodleDetailScreen extends ConsumerWidget {
                     IconButton(
                       tooltip: 'Kembali',
                       onPressed: () => popOrGo(context, '/doodles'),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back,
                         size: 24,
                         color: DuodleTheme.ink,
@@ -1252,7 +1258,7 @@ class DoodleDetailScreen extends ConsumerWidget {
                   IconButton(
                     tooltip: 'Kembali',
                     onPressed: () => popOrGo(context, '/doodles'),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back,
                       size: 24,
                       color: DuodleTheme.ink,
@@ -1269,7 +1275,7 @@ class DoodleDetailScreen extends ConsumerWidget {
                   if (mine)
                     PopupMenuButton<String>(
                       tooltip: 'Opsi coretan',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.more_vert,
                         size: 24,
                         color: DuodleTheme.ink,
@@ -1278,7 +1284,7 @@ class DoodleDetailScreen extends ConsumerWidget {
                         if (value == 'delete') _delete(context, ref, doodle);
                       },
                       itemBuilder: (context) => [
-                        const PopupMenuItem<String>(
+                        PopupMenuItem<String>(
                           value: 'delete',
                           child: Row(
                             children: [
@@ -1287,7 +1293,7 @@ class DoodleDetailScreen extends ConsumerWidget {
                                 size: 20,
                                 color: DuodleTheme.error,
                               ),
-                              SizedBox(width: DuodleTheme.m),
+                              const SizedBox(width: DuodleTheme.m),
                               Text(
                                 'Hapus coretan',
                                 style: TextStyle(color: DuodleTheme.error),

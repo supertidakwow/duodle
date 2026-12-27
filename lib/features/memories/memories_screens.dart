@@ -214,7 +214,7 @@ class _MemoryTimelineCard extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const Text('Foto', style: DuodleTheme.caption),
+                      Text('Foto', style: DuodleTheme.caption),
                       const Spacer(),
                       Text(
                         dayMonthLabel(memory.memoryDate),
@@ -254,7 +254,7 @@ class _MemoryTimelineCard extends StatelessWidget {
                 const SizedBox(height: DuodleTheme.s),
                 Row(
                   children: [
-                    const Text('Catatan', style: DuodleTheme.caption),
+                    Text('Catatan', style: DuodleTheme.caption),
                     const Spacer(),
                     Text(
                       dayMonthLabel(memory.memoryDate),
@@ -270,8 +270,8 @@ class _MemoryTimelineCard extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: DuodleTheme.xl),
+        Padding(
+          padding: const EdgeInsets.only(top: DuodleTheme.xl),
           child: _Dot(color: DuodleTheme.primary, size: 8),
         ),
         const SizedBox(width: DuodleTheme.s),
@@ -374,7 +374,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   IconButton(
                     tooltip: 'Bulan sebelumnya',
                     onPressed: () => _shiftMonth(-1),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.chevron_left,
                       color: DuodleTheme.ink,
                       size: 28,
@@ -390,7 +390,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   IconButton(
                     tooltip: 'Bulan berikutnya',
                     onPressed: () => _shiftMonth(1),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.chevron_right,
                       color: DuodleTheme.ink,
                       size: 28,
@@ -469,15 +469,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       spacing: DuodleTheme.l,
                       runSpacing: DuodleTheme.xs,
                       children: [
-                        const _LegendItem(
+                        _LegendItem(
                           color: DuodleTheme.honey,
                           label: 'Agenda',
                         ),
-                        const _LegendItem(
+                        _LegendItem(
                           color: DuodleTheme.primary,
                           label: 'Anniversary',
                         ),
-                        const _LegendItem(
+                        _LegendItem(
                           color: DuodleTheme.olive,
                           label: 'Foto',
                         ),
@@ -505,7 +505,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.favorite,
                                 size: 18,
                                 color: DuodleTheme.primary,
@@ -581,7 +581,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                   ],
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right,
                                 size: 20,
                                 color: DuodleTheme.inkMuted,
@@ -633,7 +633,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                   ],
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right,
                                 size: 20,
                                 color: DuodleTheme.inkMuted,
@@ -782,7 +782,7 @@ class _MemorySourceSheetRouteState
           Positioned.fill(
             child: GestureDetector(
               onTap: () => popOrGo(context, '/memories'),
-              child: ColoredBox(color: DuodleTheme.ink.withValues(alpha: 0.35)),
+              child: ColoredBox(color: DuodleTheme.scrim.withValues(alpha: 0.45)),
             ),
           ),
           Align(
@@ -790,7 +790,7 @@ class _MemorySourceSheetRouteState
             child: SafeArea(
               child: Container(
                 width: double.infinity,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: DuodleTheme.surface,
                   borderRadius: BorderRadius.vertical(
                     top: Radius.circular(DuodleTheme.xxl),
@@ -834,7 +834,7 @@ class _MemorySourceSheetRouteState
                         IconButton(
                           tooltip: 'Tutup',
                           onPressed: () => popOrGo(context, '/memories'),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.cancel_outlined,
                             color: DuodleTheme.inkMuted,
                           ),
@@ -877,7 +877,7 @@ class _MemorySourceSheetRouteState
                       const SizedBox(height: DuodleTheme.m),
                       Row(
                         children: [
-                          const SizedBox(
+                          SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
@@ -897,7 +897,7 @@ class _MemorySourceSheetRouteState
                       const SizedBox(height: DuodleTheme.m),
                       Text(
                         _message!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: DuodleTheme.error,
                           fontFamily: DuodleTheme.fontBody,
                           fontSize: 14,
@@ -989,7 +989,7 @@ class _SourceOption extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 size: 20,
                 color: DuodleTheme.inkMuted,
@@ -1225,7 +1225,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
           leading: IconButton(
             tooltip: 'Tutup',
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close, color: DuodleTheme.ink),
+            icon: Icon(Icons.close, color: DuodleTheme.ink),
           ),
           title: Text(
             editing ? 'Ubah kenangan' : 'Tambah kenangan',
@@ -1257,7 +1257,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                     minimumSize: const Size(0, DuodleTheme.minTouchTarget),
                   ),
                   child: _saving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
@@ -1282,7 +1282,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text('FOTO', style: DuodleTheme.sectionLabel),
                   ),
                   Text(
@@ -1303,7 +1303,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.add_photo_alternate_outlined,
                         size: 40,
                         color: DuodleTheme.inkMuted,
@@ -1358,7 +1358,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                               border: Border.all(color: DuodleTheme.line),
                             ),
                             child: _picking
-                                ? const Center(
+                                ? Center(
                                     child: SizedBox(
                                       width: 18,
                                       height: 18,
@@ -1368,7 +1368,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                                       ),
                                     ),
                                   )
-                                : const Column(
+                                : Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
@@ -1423,11 +1423,11 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                               top: 2,
                               child: Container(
                                 padding: const EdgeInsets.all(3),
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   color: DuodleTheme.ink,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.close,
                                   size: 12,
                                   color: DuodleTheme.onPrimary,
@@ -1492,7 +1492,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Text('Tanggal', style: DuodleTheme.body),
+                      Text('Tanggal', style: DuodleTheme.body),
                       Expanded(
                         child: Text(
                           dateLabel(_date),
@@ -1500,7 +1500,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                           style: DuodleTheme.listTitle.copyWith(fontSize: 14),
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.calendar_today_outlined,
                         size: 18,
                         color: DuodleTheme.inkMuted,
@@ -1528,7 +1528,7 @@ class _AddMemoryScreenState extends ConsumerState<AddMemoryScreen> {
                 const SizedBox(height: DuodleTheme.s),
                 Text(
                   _error!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: DuodleTheme.error,
                     fontFamily: DuodleTheme.fontBody,
                     fontSize: 14,
@@ -1605,7 +1605,7 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
           leading: IconButton(
             tooltip: 'Kembali',
             onPressed: () => popOrGo(context, '/memories'),
-            icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+            icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
           ),
           title: const Text('Kenangan'),
         ),
@@ -1629,7 +1629,7 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
         leading: IconButton(
           tooltip: 'Kembali',
           onPressed: () => popOrGo(context, '/memories'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Kenangan'),
         actions: [
@@ -1637,7 +1637,7 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
           if (isAuthor)
             PopupMenuButton<String>(
               tooltip: 'Menu kenangan',
-              icon: const Icon(Icons.more_vert, color: DuodleTheme.ink),
+              icon: Icon(Icons.more_vert, color: DuodleTheme.ink),
               onSelected: (action) {
                 switch (action) {
                   case 'edit':
@@ -1649,8 +1649,8 @@ class _MemoryDetailScreenState extends ConsumerState<MemoryDetailScreen> {
                     _delete(context, ref);
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Ubah kenangan')),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Ubah kenangan')),
                 PopupMenuItem(
                   value: 'delete',
                   child: Text(
@@ -2038,7 +2038,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
           leading: IconButton(
             tooltip: 'Tutup',
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close, color: DuodleTheme.ink),
+            icon: Icon(Icons.close, color: DuodleTheme.ink),
           ),
           title: Text(
             editing ? 'Ubah acara' : 'Tambah acara',
@@ -2070,7 +2070,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                       minimumSize: const Size(0, DuodleTheme.minTouchTarget),
                     ),
                     child: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
@@ -2119,7 +2119,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                 ),
               ),
               const SizedBox(height: DuodleTheme.l),
-              const Text('Tanggal & waktu', style: DuodleTheme.sectionLabel),
+              Text('Tanggal & waktu', style: DuodleTheme.sectionLabel),
               const SizedBox(height: DuodleTheme.xs),
               InkWell(
                 onTap: _openDateTimeModal,
@@ -2140,7 +2140,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.schedule_outlined,
                         size: 18,
                         color: DuodleTheme.primary,
@@ -2152,7 +2152,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                           style: DuodleTheme.listTitle.copyWith(fontSize: 15),
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.chevron_right,
                         size: 20,
                         color: DuodleTheme.inkMuted,
@@ -2165,7 +2165,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
               // FR-31 / §6.1 DS-11b: label renamed “Pribadi” → “Pengulangan”,
               Row(
                 children: [
-                  const Text('Pengulangan', style: DuodleTheme.sectionLabel),
+                  Text('Pengulangan', style: DuodleTheme.sectionLabel),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -2179,7 +2179,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                       ),
                       border: Border.all(color: DuodleTheme.outlineDecorative),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Sekali saja',
                       style: DuodleTheme.listSubtitle,
                     ),
@@ -2206,7 +2206,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Ingatkan saya',
                             style: DuodleTheme.listTitle,
                           ),
@@ -2232,7 +2232,7 @@ class _EventEditorScreenState extends ConsumerState<EventEditorScreen> {
                 const SizedBox(height: DuodleTheme.s),
                 Text(
                   _error!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: DuodleTheme.error,
                     fontFamily: DuodleTheme.fontBody,
                     fontSize: 14,
@@ -2350,7 +2350,7 @@ class _DateTimeModalState extends State<_DateTimeModal> {
               style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
             ),
             const SizedBox(height: DuodleTheme.l),
-            const Text('TANGGAL', style: DuodleTheme.sectionLabel),
+            Text('TANGGAL', style: DuodleTheme.sectionLabel),
             const SizedBox(height: DuodleTheme.s),
             Wrap(
               spacing: DuodleTheme.s,
@@ -2383,11 +2383,11 @@ class _DateTimeModalState extends State<_DateTimeModal> {
             const SizedBox(height: DuodleTheme.s),
             Text(dateLabel(_date), style: DuodleTheme.listTitle),
             const SizedBox(height: DuodleTheme.l),
-            const Text('WAKTU', style: DuodleTheme.sectionLabel),
+            Text('WAKTU', style: DuodleTheme.sectionLabel),
             const SizedBox(height: DuodleTheme.s),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text('Sepanjang hari', style: DuodleTheme.listTitle),
                 ),
                 PaperToggle(
@@ -2534,11 +2534,11 @@ class _RoundAddButton extends StatelessWidget {
           child: Container(
             width: DuodleTheme.minTouchTarget,
             height: DuodleTheme.minTouchTarget,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: DuodleTheme.primary,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.add,
               size: 24,
               color: DuodleTheme.onPrimary,
@@ -2666,7 +2666,7 @@ Future<bool> _confirmDiscard(
         ),
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text(
+          child: Text(
             'Buang',
             style: TextStyle(color: DuodleTheme.error),
           ),

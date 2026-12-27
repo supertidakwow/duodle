@@ -203,7 +203,7 @@ class _TelepatiCoretanScreenState extends ConsumerState<TelepatiCoretanScreen> {
             _stopTimer();
             popOrGo(context, '/us/games');
           },
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Telepati Coretan'),
       ),

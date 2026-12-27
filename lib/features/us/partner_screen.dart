@@ -35,7 +35,7 @@ class PartnerScreen extends ConsumerWidget {
         leading: IconButton(
           tooltip: 'Kembali',
           onPressed: () => popOrGo(context, '/us'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Pasangan'),
       ),

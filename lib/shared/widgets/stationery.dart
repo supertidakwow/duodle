@@ -11,28 +11,28 @@ class StationeryRow extends StatelessWidget {
     this.subtitle,
     this.onTap,
     this.trailing,
-    this.tint = AppColors.surface,
+    this.tint,
   });
   final IconData icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
   final Widget? trailing;
-  final Color tint;
+  final Color? tint;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
-      color: tint,
+      color: tint ?? AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.outlineDecorative),
+        side: BorderSide(color: AppColors.outlineDecorative),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         leading: Container(
           padding: const EdgeInsets.all(9),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.surfaceSecondary,
             shape: BoxShape.circle,
           ),
@@ -63,7 +63,7 @@ class StationeryLabel extends StatelessWidget {
     padding: const EdgeInsets.only(top: 20, bottom: 10),
     child: Text(
       text.toUpperCase(),
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         letterSpacing: 1.6,
         color: AppColors.inkMuted,
@@ -84,7 +84,7 @@ class ProfileMedallion extends StatelessWidget {
         height: 68,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: AppColors.ink,
+          color: AppColors.avatarBg,
           border: Border.all(color: AppColors.outlineDecorative, width: 3),
         ),
         child: Icon(

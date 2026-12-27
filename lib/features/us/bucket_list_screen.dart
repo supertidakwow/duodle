@@ -79,7 +79,7 @@ class BucketListScreen extends ConsumerWidget {
                   IconButton(
                     tooltip: 'Kembali ke Kita',
                     onPressed: () => popOrGo(context, '/us'),
-                    icon: const Icon(Icons.arrow_back,
+                    icon: Icon(Icons.arrow_back,
                         color: DuodleTheme.ink),
                   ),
                   Expanded(
@@ -247,7 +247,7 @@ class _BucketRow extends ConsumerWidget {
                 ),
                 activeColor: DuodleTheme.primary,
                 checkColor: DuodleTheme.onPrimary,
-                side: const BorderSide(color: DuodleTheme.outline, width: 1.5),
+                side: BorderSide(color: DuodleTheme.outline, width: 1.5),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
@@ -289,11 +289,11 @@ class _BucketRow extends ConsumerWidget {
             ),
             PopupMenuButton<String>(
               tooltip: 'Opsi impian',
-              icon: const Icon(Icons.more_vert, color: DuodleTheme.muted),
+              icon: Icon(Icons.more_vert, color: DuodleTheme.muted),
               onSelected: (value) =>
                   value == 'edit' ? onEdit() : onDelete(),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Ubah')),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Ubah')),
                 PopupMenuItem(
                   value: 'delete',
                   child: Text(
@@ -409,7 +409,7 @@ class _BucketEditorSheetState extends ConsumerState<_BucketEditorSheet> {
             const SizedBox(height: DuodleTheme.s),
             Row(
               children: [
-                const Icon(Icons.priority_high_rounded,
+                Icon(Icons.priority_high_rounded,
                     size: 16, color: DuodleTheme.error),
                 const SizedBox(width: DuodleTheme.xs),
                 Expanded(
@@ -445,7 +445,7 @@ class _BucketEditorSheetState extends ConsumerState<_BucketEditorSheet> {
                         const Size(0, DuodleTheme.minTouchTarget),
                   ),
                   child: _busy
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(

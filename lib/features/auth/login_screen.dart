@@ -4,9 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../core/data/errors.dart';
+import '../../core/diagnostics/error_reporter.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/widgets/doodle_button.dart';
+import '../../shared/widgets/notice_strip.dart';
 import 'auth_widgets.dart';
+import 'register_screen.dart' show verifyEmailRoute;
 
 /// DS-02 Login / SC-02 (P0, guard G).
 class LoginScreen extends ConsumerStatefulWidget {
@@ -48,6 +51,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // NAV-01: the guard resolves home vs. pairing after the session change.
       if (mounted) context.go('/');
     } on AuthException catch (e) {
+      if (e.code == 'EMAIL_NOT_CONFIRMED') {
+        if (mounted) {
+          NoticeStrip.show(
+            context,
+            'Email belum diverifikasi. Cek kotak masuk atau kirim ulang.',
+          );
+          context.push(verifyEmailRoute(_emailController.text));
+        }
+        return;
+      }
+      ErrorReporter.trackEvent('auth_login_rejected', {'code': e.code});
       // FR-01: one generic message for a wrong password and an unknown
       if (mounted) {
         setState(
@@ -56,7 +70,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               : 'Belum bisa masuk. Coba lagi sebentar ya.',
         );
       }
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('auth.login', e, st);
       // NAV-01: a network/auth failure is not a logout — keep the session
       if (mounted) {
         setState(() => _error = 'Koneksi terputus. Coba lagi.');

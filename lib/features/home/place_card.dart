@@ -111,12 +111,12 @@ class PlaceCard extends ConsumerWidget {
                           .openPartnerInMaps(partnerName),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: DuodleTheme.ink,
-                        side: const BorderSide(color: DuodleTheme.line),
+                        side: BorderSide(color: DuodleTheme.line),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                         ),
                       ),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.map_outlined,
                         size: 16,
                         color: DuodleTheme.primary,
@@ -127,12 +127,12 @@ class PlaceCard extends ConsumerWidget {
                     onPressed: () => context.push('/us/location'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: DuodleTheme.ink,
-                      side: const BorderSide(color: DuodleTheme.line),
+                      side: BorderSide(color: DuodleTheme.line),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.my_location_rounded,
                       size: 16,
                       color: DuodleTheme.primary,

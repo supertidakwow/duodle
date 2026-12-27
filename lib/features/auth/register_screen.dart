@@ -5,12 +5,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../shared/widgets/notice_strip.dart';
-import '../../core/config/feature_flags.dart';
 import '../../core/data/errors.dart';
+import '../../core/diagnostics/error_reporter.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/doodle_button.dart';
 import 'auth_widgets.dart';
+
+String verifyEmailRoute(String email) =>
+    '/auth/verify?email=${Uri.encodeComponent(email.trim())}';
 
 /// DS-02b Daftar / SC-03 (P0, guard G).
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -52,12 +55,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             password: _passwordController.text,
             displayName: _nameController.text.trim(),
           );
-      // SC-03: "Sukses SC-03V bila perlu atau SC-00". The email-verification
-      if (mounted) {
-        final needsVerify = ref.read(featureFlagsProvider).emailVerification;
-        context.go(needsVerify ? '/auth/verify' : '/');
-      }
+      // SC-03: direct signup with session goes through bootstrap; unconfirmed
+      // signups throw EMAIL_NOT_CONFIRMED and route to VerifyEmailScreen.
+      if (mounted) context.go('/');
     } on AuthException catch (e) {
+      if (e.code == 'EMAIL_NOT_CONFIRMED') {
+        if (mounted) {
+          context.go(verifyEmailRoute(_emailController.text));
+        }
+        return;
+      }
+      ErrorReporter.trackEvent('auth_register_rejected', {'code': e.code});
       if (mounted) {
         setState(
           () => _error = e.code == 'EMAIL_TAKEN'
@@ -65,7 +73,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               : 'Belum bisa membuat akun. Coba lagi sebentar ya.',
         );
       }
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('auth.register', e, st);
       if (mounted) {
         setState(
           () => _error =
@@ -187,7 +196,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 /// SC-03V Verifikasi email (P0, guard G) — `/auth/verify`.
 /// Only reachable while `featureFlags.emailVerification` is on (NAV-07:
 class VerifyEmailScreen extends ConsumerStatefulWidget {
-  const VerifyEmailScreen({super.key});
+  const VerifyEmailScreen({super.key, this.email});
+
+  final String? email;
 
   @override
   ConsumerState<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
@@ -197,7 +208,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   bool _busy = false;
 
   Future<void> _resend() async {
-    final email = ref.read(sessionProvider).user?.email;
+    final email = widget.email ?? ref.read(sessionProvider).user?.email;
     if (email == null) return;
     setState(() => _busy = true);
     try {
@@ -205,7 +216,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       if (mounted) {
         NoticeStrip.show(context, 'Tautan verifikasi dikirim ulang.');
       }
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('auth.resend_verify', e, st);
       if (mounted) {
         NoticeStrip.show(context, 'Belum bisa mengirim ulang. Coba lagi.');
       }
@@ -216,7 +228,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final email = ref.watch(sessionProvider.select((s) => s.user?.email));
+    final email =
+        widget.email ?? ref.watch(sessionProvider.select((s) => s.user?.email));
     return Scaffold(
       backgroundColor: DuodleTheme.background,
       appBar: AppBar(
@@ -253,7 +266,11 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               DoodleButton(
                 label: 'Saya sudah verifikasi',
                 expanded: true,
-                onPressed: () => context.go('/'),
+                onPressed: () {
+                  final signedIn = ref.read(sessionProvider).phase ==
+                      SessionPhase.authenticated;
+                  context.go(signedIn ? '/' : '/auth/login');
+                },
               ),
               const SizedBox(height: DuodleTheme.m),
               DoodleButton(

@@ -80,7 +80,7 @@ abstract final class AppTypography {
   );
 
   /// Code / sensitive text · system monospace 16/24.
-  static TextStyle code(BuildContext context) => const TextStyle(
+  static TextStyle code(BuildContext context) => TextStyle(
     fontFamily: mono,
     fontSize: 16,
     height: 24 / 16,

@@ -87,11 +87,11 @@ class HomeShell extends ConsumerWidget {
                         child: Container(
                           width: 52,
                           height: 52,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: DuodleTheme.primary,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.edit_outlined,
                             size: 24,
                             color: DuodleTheme.onPrimary,
@@ -161,7 +161,7 @@ class _Tab extends StatelessWidget {
                   children: [
                     Icon(icon, size: 24, color: color),
                     if (badge)
-                      const Positioned(
+                      Positioned(
                         right: -5,
                         top: -2,
                         child: DecoratedBox(
@@ -172,7 +172,7 @@ class _Tab extends StatelessWidget {
                               BorderSide(color: DuodleTheme.surface, width: 1.5),
                             ),
                           ),
-                          child: SizedBox(width: 8, height: 8),
+                          child: const SizedBox(width: 8, height: 8),
                         ),
                       ),
                   ],

@@ -89,7 +89,7 @@ class AuthOAuthSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Divider(color: DuodleTheme.outlineDecorative),
             ),
             Padding(
@@ -103,7 +103,7 @@ class AuthOAuthSection extends StatelessWidget {
                 ),
               ),
             ),
-            const Expanded(
+            Expanded(
               child: Divider(color: DuodleTheme.outlineDecorative),
             ),
           ],
@@ -119,7 +119,7 @@ class AuthOAuthSection extends StatelessWidget {
           onPressed: busy ? null : () => startGoogleSignIn(context),
           style: OutlinedButton.styleFrom(
             foregroundColor: DuodleTheme.primary,
-            side: const BorderSide(color: DuodleTheme.primary),
+            side: BorderSide(color: DuodleTheme.primary),
             minimumSize: const Size(0, 44),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(28),
@@ -164,7 +164,7 @@ class AuthInlineError extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.error_outline, size: 20, color: DuodleTheme.error),
+        Icon(Icons.error_outline, size: 20, color: DuodleTheme.error),
         const SizedBox(width: DuodleTheme.s),
         Expanded(
           child: Text(

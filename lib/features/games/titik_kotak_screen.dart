@@ -201,7 +201,7 @@ class _TitikKotakScreenState extends ConsumerState<TitikKotakScreen> {
         leading: IconButton(
           tooltip: 'Kembali',
           onPressed: () => popOrGo(context, '/us/games'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Titik & Kotak'),
       ),

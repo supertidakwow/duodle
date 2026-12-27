@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../shared/widgets/doodle_button.dart';
 
@@ -94,6 +95,9 @@ class OnboardingScreen extends StatelessWidget {
 /// DS-01 "Illustration": open notebook with ruled lines and an envelope in
 /// front, drawn with flat token-colored shapes (no external asset).
 class _DoodleHeroPainter extends CustomPainter {
+  _DoodleHeroPainter() : dark = AppColors.isDark;
+  final bool dark;
+
   @override
   void paint(Canvas canvas, Size size) {
     final inkLine = Paint()
@@ -153,5 +157,6 @@ class _DoodleHeroPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _DoodleHeroPainter oldDelegate) =>
+      oldDelegate.dark != dark;
 }

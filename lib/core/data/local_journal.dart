@@ -1,19 +1,91 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart' show Offset;
 
-import 'errors.dart';
-import 'models.dart';
 import '../media/memory_vault.dart';
+import 'errors.dart';
+import 'local_store.dart';
+import 'models.dart';
 
-/// Satu sesi untuk satu akun dan ruang. Hanya kenangan yang persisten.
+/// Satu sesi untuk satu akun dan ruang.
+/// Kenangan (blob foto terenkripsi) dikelola oleh [MemoryVault]; seluruh
+/// entitas ringan (mood, surat, agenda, bucket list, coretan) dipersistensikan
+/// ke Hive CE sebagai JSON per ruang agar bekerja offline-first.
 class LocalJournal {
-  LocalJournal(this.vault);
+  LocalJournal(this.vault, {this.storeRoot});
+
   final MemoryVault vault;
+  final Directory? storeRoot;
+
+  Box<String>? _box;
+  String get _boxName => LocalStore.roomBoxName(vault.user, vault.room);
+
+  Future<void> _put(String key, Map<String, dynamic> data) async {
+    final box = _box;
+    if (box == null || !box.isOpen) return;
+    await box.putJson(key, data);
+  }
+
+  Future<void> _delete(String key) async {
+    final box = _box;
+    if (box == null || !box.isOpen) return;
+    await box.delete(key);
+  }
+
   Future<void> restore() async {
     for (final item in await vault.readAll()) {
       _memories[item.id] = item;
     }
+    _box = await LocalStore.openBox(_boxName, root: storeRoot);
+    _moods.clear();
+    _letters.clear();
+    _events.clear();
+    _bucket.clear();
+    _doodles.clear();
+
+    for (final entry in _box!.toMap().entries) {
+      final key = entry.key;
+      if (key is! String) continue;
+      final map = LocalStore.decodeJson(entry.value);
+      if (map == null) continue;
+      try {
+        if (key.startsWith('mood:')) {
+          final moodKey = key.substring(5);
+          _moods[moodKey] = _moodFromMap(map);
+        } else if (key.startsWith('letter:')) {
+          final coupleId = map['coupleId'] as String;
+          _letters.putIfAbsent(coupleId, () => []).add(_letterFromMap(map));
+        } else if (key.startsWith('event:')) {
+          final event = _eventFromMap(map);
+          _events[event.id] = event;
+        } else if (key.startsWith('bucket:')) {
+          final item = _bucketFromMap(map);
+          _bucket[item.id] = item;
+        } else if (key.startsWith('doodle:')) {
+          final doodle = _doodleFromMap(map);
+          _doodles[doodle.id] = doodle;
+        }
+      } catch (_) {
+        // Satu entri rusak tidak boleh menggagalkan pemulihan data lainnya.
+      }
+    }
+  }
+
+  Future<void> close() async {
+    await LocalStore.closeBox(_boxName);
+    _box = null;
+  }
+
+  Future<void> purge() async {
+    _moods.clear();
+    _letters.clear();
+    _events.clear();
+    _bucket.clear();
+    _doodles.clear();
+    _box = null;
+    await LocalStore.deleteBox(_boxName, root: storeRoot);
   }
 
   final Map<String, MoodEntry> _moods = {}; // key: couple|author|date
@@ -66,7 +138,7 @@ class LocalJournal {
       updatedAt: DateTime.now(),
     );
     _moods[key] = entry;
-
+    await _put('mood:$key', _moodToMap(entry));
     return entry;
   }
 
@@ -76,7 +148,9 @@ class LocalJournal {
   }) async {
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
-    _moods.remove('${couple.id}|${author.id}|${todayDate.toIso8601String()}');
+    final key = '${couple.id}|${author.id}|${todayDate.toIso8601String()}';
+    _moods.remove(key);
+    await _delete('mood:$key');
   }
 
   // ── F05: letters ───────────────────────────────────────────────────────────
@@ -105,7 +179,7 @@ class LocalJournal {
     final duplicate = list.where((l) => l.id == letter.id).toList();
     if (duplicate.isNotEmpty) return duplicate.first; // idempotent retry
     list.add(letter);
-
+    await _put('letter:${letter.id}', _letterToMap(couple.id, letter));
     return letter;
   }
 
@@ -131,16 +205,23 @@ class LocalJournal {
     required UserProfile user,
     required String letterId,
   }) async {
+    var removed = false;
     for (final list in _letters.values) {
+      final before = list.length;
       list.removeWhere((l) => l.id == letterId && l.senderId == user.id);
+      if (list.length != before) removed = true;
+    }
+    if (removed) {
+      await _delete('letter:$letterId');
     }
   }
 
   void markRead(String letterId) {
-    for (final list in _letters.values) {
+    for (final entry in _letters.entries) {
+      final list = entry.value;
       for (var i = 0; i < list.length; i++) {
         if (list[i].id == letterId) {
-          list[i] = Letter(
+          final updated = Letter(
             id: list[i].id,
             senderId: list[i].senderId,
             senderName: list[i].senderName,
@@ -150,10 +231,13 @@ class LocalJournal {
             read: true,
             operationUuid: list[i].operationUuid,
           );
+          list[i] = updated;
+          unawaited(_put('letter:$letterId', _letterToMap(entry.key, updated)));
         }
       }
     }
   }
+
   // ── F08: memories ──────────────────────────────────────────────────────────
 
   List<Memory> memoriesOf(Couple couple) {
@@ -315,6 +399,7 @@ class LocalJournal {
         version: current.version + 1,
       );
       _events[eventId] = updated;
+      await _put('event:${updated.id}', _eventToMap(updated));
       return updated;
     }
     final event = CalendarEvent(
@@ -329,11 +414,13 @@ class LocalJournal {
       reminderAt: reminderAt,
     );
     _events[event.id] = event;
+    await _put('event:${event.id}', _eventToMap(event));
     return event;
   }
 
   Future<void> deleteEvent({required String eventId}) async {
     _events.remove(eventId);
+    await _delete('event:$eventId');
   }
 
   // ── F10: bucket list ───────────────────────────────────────────────────────
@@ -359,6 +446,7 @@ class LocalJournal {
       title: title.trim(),
     );
     _bucket[item.id] = item;
+    await _put('bucket:${item.id}', _bucketToMap(item));
     return item;
   }
 
@@ -392,11 +480,13 @@ class LocalJournal {
       version: current.version + 1,
     );
     _bucket[itemId] = updated;
+    await _put('bucket:${updated.id}', _bucketToMap(updated));
     return updated;
   }
 
   Future<void> deleteBucketItem({required String itemId}) async {
     _bucket.remove(itemId);
+    await _delete('bucket:$itemId');
   }
 
   // ── F11: doodles ───────────────────────────────────────────────────────────
@@ -445,6 +535,7 @@ class LocalJournal {
       createdAt: DateTime.now(),
     );
     _doodles[doodle.id] = doodle;
+    await _put('doodle:${doodle.id}', _doodleToMap(doodle));
     return doodle;
   }
 
@@ -458,5 +549,143 @@ class LocalJournal {
       throw ForbiddenException('Hanya pembuat yang dapat menghapus coretan.');
     }
     _doodles.remove(doodleId);
+    await _delete('doodle:$doodleId');
   }
+
+  // ── JSON serialization (zero codegen) ──────────────────────────────────────
+
+  static Map<String, dynamic> _moodToMap(MoodEntry m) => {
+    'id': m.id,
+    'authorId': m.authorId,
+    'authorName': m.authorName,
+    'moodCode': m.moodCode,
+    'localDate': m.localDate.toIso8601String(),
+    'note': m.note,
+    'updatedAt': m.updatedAt?.toIso8601String(),
+  };
+
+  static MoodEntry _moodFromMap(Map<String, dynamic> m) => MoodEntry(
+    id: m['id'] as String,
+    authorId: m['authorId'] as String,
+    authorName: m['authorName'] as String,
+    moodCode: m['moodCode'] as String,
+    localDate: DateTime.parse(m['localDate'] as String),
+    note: m['note'] as String?,
+    updatedAt: m['updatedAt'] is String
+        ? DateTime.tryParse(m['updatedAt'] as String)
+        : null,
+  );
+
+  static Map<String, dynamic> _letterToMap(String coupleId, Letter l) => {
+    'coupleId': coupleId,
+    'id': l.id,
+    'senderId': l.senderId,
+    'senderName': l.senderName,
+    'body': l.body,
+    'createdAt': l.createdAt.toIso8601String(),
+    'status': l.status.name,
+    'read': l.read,
+    'operationUuid': l.operationUuid,
+  };
+
+  static Letter _letterFromMap(Map<String, dynamic> m) => Letter(
+    id: m['id'] as String,
+    senderId: m['senderId'] as String,
+    senderName: m['senderName'] as String,
+    body: m['body'] as String,
+    createdAt: DateTime.parse(m['createdAt'] as String),
+    status: LetterStatus.values.firstWhere(
+      (s) => s.name == m['status'],
+      orElse: () => LetterStatus.sent,
+    ),
+    read: m['read'] as bool? ?? false,
+    operationUuid: m['operationUuid'] as String?,
+  );
+
+  static Map<String, dynamic> _eventToMap(CalendarEvent e) => {
+    'id': e.id,
+    'coupleId': e.coupleId,
+    'authorId': e.authorId,
+    'title': e.title,
+    'localDate': e.localDate.toIso8601String(),
+    'note': e.note,
+    'startHour': e.startTime?.hour,
+    'startMinute': e.startTime?.minute,
+    'allDay': e.allDay,
+    'reminderAt': e.reminderAt?.toIso8601String(),
+    'version': e.version,
+  };
+
+  static CalendarEvent _eventFromMap(Map<String, dynamic> m) => CalendarEvent(
+    id: m['id'] as String,
+    coupleId: m['coupleId'] as String,
+    authorId: m['authorId'] as String,
+    title: m['title'] as String,
+    localDate: DateTime.parse(m['localDate'] as String),
+    note: m['note'] as String?,
+    startTime: m['startHour'] is int && m['startMinute'] is int
+        ? TimeOfDayValue(m['startHour'] as int, m['startMinute'] as int)
+        : null,
+    allDay: m['allDay'] as bool? ?? true,
+    reminderAt: m['reminderAt'] is String
+        ? DateTime.tryParse(m['reminderAt'] as String)
+        : null,
+    version: m['version'] as int? ?? 1,
+  );
+
+  static Map<String, dynamic> _bucketToMap(BucketItem b) => {
+    'id': b.id,
+    'coupleId': b.coupleId,
+    'authorId': b.authorId,
+    'title': b.title,
+    'completedAt': b.completedAt?.toIso8601String(),
+    'completedBy': b.completedBy,
+    'version': b.version,
+  };
+
+  static BucketItem _bucketFromMap(Map<String, dynamic> m) => BucketItem(
+    id: m['id'] as String,
+    coupleId: m['coupleId'] as String,
+    authorId: m['authorId'] as String,
+    title: m['title'] as String,
+    completedAt: m['completedAt'] is String
+        ? DateTime.tryParse(m['completedAt'] as String)
+        : null,
+    completedBy: m['completedBy'] as String?,
+    version: m['version'] as int? ?? 1,
+  );
+
+  static Map<String, dynamic> _doodleToMap(Doodle d) => {
+    'id': d.id,
+    'coupleId': d.coupleId,
+    'authorId': d.authorId,
+    'authorName': d.authorName,
+    'mode': d.mode.name,
+    'lines': [
+      for (final stroke in d.lines)
+        [
+          for (final p in stroke) [p.dx, p.dy],
+        ],
+    ],
+    'createdAt': d.createdAt.toIso8601String(),
+  };
+
+  static Doodle _doodleFromMap(Map<String, dynamic> m) => Doodle(
+    id: m['id'] as String,
+    coupleId: m['coupleId'] as String,
+    authorId: m['authorId'] as String,
+    authorName: m['authorName'] as String,
+    mode: DoodleMode.values.firstWhere(
+      (mode) => mode.name == m['mode'],
+      orElse: () => DoodleMode.shared,
+    ),
+    lines: [
+      for (final stroke in (m['lines'] as List))
+        [
+          for (final p in (stroke as List))
+            Offset(((p as List)[0] as num).toDouble(), (p[1] as num).toDouble()),
+        ],
+    ],
+    createdAt: DateTime.parse(m['createdAt'] as String),
+  );
 }

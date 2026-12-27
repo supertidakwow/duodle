@@ -184,7 +184,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                     IconButton(
                       tooltip: 'Tutup',
                       onPressed: _requestClose,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.cancel_outlined,
                         color: DuodleTheme.muted,
                       ),
@@ -231,7 +231,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                 // Privacy footnote + honest share status (FR-08). Never
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.lock_outline,
                       size: 14,
                       color: DuodleTheme.muted,
@@ -278,7 +278,7 @@ class _MoodSheetState extends ConsumerState<MoodSheet> {
                           ),
                         ),
                         child: _busy
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
@@ -361,7 +361,7 @@ class _MoodCard extends StatelessWidget {
                 ),
               ),
               if (selected)
-                const Positioned(
+                Positioned(
                   top: 6,
                   right: 6,
                   child: Icon(

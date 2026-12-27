@@ -22,7 +22,7 @@ class Section extends StatelessWidget {
     padding: const EdgeInsets.only(top: 18, bottom: 10),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 19,
         fontWeight: FontWeight.bold,
         color: ink,
@@ -33,14 +33,14 @@ class Section extends StatelessWidget {
 
 class Paper extends StatelessWidget {
   final Widget child;
-  final Color color;
-  const Paper(this.child, {super.key, this.color = sheet});
+  final Color? color;
+  const Paper(this.child, {super.key, this.color});
   @override
   Widget build(BuildContext context) => Material(
-    color: color,
+    color: color ?? sheet,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
-      side: const BorderSide(color: line),
+      side: BorderSide(color: line),
     ),
     child: SizedBox(
       width: double.infinity,

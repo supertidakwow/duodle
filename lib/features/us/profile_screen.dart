@@ -72,7 +72,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
+            child: Text(
               'Buang',
               style: TextStyle(color: DuodleTheme.error),
             ),
@@ -142,14 +142,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           leading: IconButton(
             tooltip: 'Kembali',
             onPressed: _back,
-            icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+            icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
           ),
           title: const Text('Profil'),
           actions: [
             IconButton(
               tooltip: 'Pengaturan & privasi',
               onPressed: () => context.push('/settings'),
-              icon: const Icon(Icons.settings_outlined,
+              icon: Icon(Icons.settings_outlined,
                   color: DuodleTheme.ink),
             ),
           ],
@@ -182,7 +182,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.edit_outlined,
+                    Icon(Icons.edit_outlined,
                         size: 18, color: DuodleTheme.primary),
                     const SizedBox(width: DuodleTheme.m),
                     Expanded(
@@ -209,7 +209,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           tooltip: 'Simpan nama',
                           onPressed: _saving ? null : _saveName,
                           icon: _saving
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 18,
                                   height: 18,
                                   child: CircularProgressIndicator(
@@ -217,7 +217,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     color: DuodleTheme.primary,
                                   ),
                                 )
-                              : const Icon(
+                              : Icon(
                                   Icons.check_rounded,
                                   color: DuodleTheme.primary,
                                 ),
@@ -260,7 +260,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onPressed: _logout,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: DuodleTheme.error,
-                  side: const BorderSide(color: DuodleTheme.error, width: 1.5),
+                  side: BorderSide(color: DuodleTheme.error, width: 1.5),
                   minimumSize:
                       const Size(double.infinity, DuodleTheme.minTouchTarget),
                 ),
@@ -382,7 +382,7 @@ class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
               const SizedBox(height: DuodleTheme.m),
               Row(
                 children: [
-                  const Icon(Icons.priority_high_rounded,
+                  Icon(Icons.priority_high_rounded,
                       size: 16, color: DuodleTheme.error),
                   const SizedBox(width: DuodleTheme.xs),
                   Expanded(
@@ -420,7 +420,7 @@ class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
                           0, DuodleTheme.minTouchTarget),
                     ),
                     child: _busy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(

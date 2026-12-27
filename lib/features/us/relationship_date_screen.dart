@@ -87,7 +87,7 @@ class _RelationshipDateScreenState
           tooltip: 'Kembali',
           // Cancel: pop without saving (SC-16 batal → asal).
           onPressed: () => popOrGo(context, '/us'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Mulai bersama'),
       ),
@@ -110,7 +110,7 @@ class _RelationshipDateScreenState
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.event_outlined,
+                        Icon(Icons.event_outlined,
                             size: 18, color: DuodleTheme.primary),
                         const SizedBox(width: DuodleTheme.s),
                         Text('Tanggal mulai', style: DuodleTheme.listTitle),

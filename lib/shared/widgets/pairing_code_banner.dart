@@ -34,7 +34,7 @@ class PairingCodeBanner extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.key_outlined,
+                Icon(Icons.key_outlined,
                     size: 15, color: DuodleTheme.primary),
                 const SizedBox(width: 7),
                 Flexible(
@@ -52,7 +52,7 @@ class PairingCodeBanner extends StatelessWidget {
                   child: Text(
                     code,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: DuodleTheme.fontBody,
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -64,7 +64,7 @@ class PairingCodeBanner extends StatelessWidget {
                 Container(
                   width: 6,
                   height: 6,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: DuodleTheme.success,
                     shape: BoxShape.circle,
                   ),
@@ -72,14 +72,14 @@ class PairingCodeBanner extends StatelessWidget {
                 const SizedBox(width: 5),
                 Text(
                   '$minutesLeft $unit',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: DuodleTheme.fontBody,
                     fontSize: 13,
                     color: DuodleTheme.muted,
                   ),
                 ),
                 const Spacer(),
-                const Icon(Icons.chevron_right,
+                Icon(Icons.chevron_right,
                     size: 18, color: DuodleTheme.muted),
               ],
             ),

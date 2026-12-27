@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 
 /// Original stationery illustration, drawn at a fixed aspect ratio.
@@ -17,6 +18,9 @@ class Postcard extends StatelessWidget {
 }
 
 class _PostcardPainter extends CustomPainter {
+  _PostcardPainter() : dark = AppColors.isDark;
+  final bool dark;
+
   @override
   void paint(Canvas c, Size s) {
     c.scale(s.width / 350, s.height / 200);
@@ -30,12 +34,12 @@ class _PostcardPainter extends CustomPainter {
       );
     }
 
-    void pen(Path path, [Color color = ink, double width = 1.6]) {
+    void pen(Path path, [Color? color, double width = 1.6]) {
       c.drawPath(
         path,
         p
           ..style = PaintingStyle.stroke
-          ..color = color
+          ..color = color ?? ink
           ..strokeWidth = width
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
@@ -197,5 +201,5 @@ class _PostcardPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PostcardPainter oldDelegate) => false;
+  bool shouldRepaint(_PostcardPainter oldDelegate) => oldDelegate.dark != dark;
 }

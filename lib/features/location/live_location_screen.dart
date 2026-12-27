@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/data/models.dart';
 import '../../core/location/live_location_controller.dart';
@@ -36,7 +37,7 @@ class LiveLocationScreen extends ConsumerWidget {
           leading: IconButton(
             tooltip: 'Kembali',
             onPressed: () => popOrGo(context, '/home'),
-            icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+            icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
           ),
           title: const Text('Lokasi langsung'),
         ),
@@ -62,14 +63,14 @@ class LiveLocationScreen extends ConsumerWidget {
         leading: IconButton(
           tooltip: 'Kembali',
           onPressed: () => popOrGo(context, '/home'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Lokasi langsung'),
         actions: [
           IconButton(
             tooltip: 'Segarkan lokasi',
             onPressed: () => controller.refresh(),
-            icon: const Icon(Icons.refresh_rounded, color: DuodleTheme.ink),
+            icon: Icon(Icons.refresh_rounded, color: DuodleTheme.ink),
           ),
         ],
       ),
@@ -117,7 +118,7 @@ class LiveLocationScreen extends ConsumerWidget {
                     runSpacing: DuodleTheme.s,
                     alignment: WrapAlignment.center,
                     children: [
-                      const _LegendDot(
+                      _LegendDot(
                         color: DuodleTheme.olive,
                         label: 'Kamu',
                       ),
@@ -234,7 +235,7 @@ class LiveLocationScreen extends ConsumerWidget {
                           : () => controller.stopSharing(),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: DuodleTheme.error,
-                        side: const BorderSide(color: DuodleTheme.error),
+                        side: BorderSide(color: DuodleTheme.error),
                       ),
                       icon: const Icon(Icons.stop_circle_outlined, size: 18),
                       label: const Text('Hentikan berbagi'),
@@ -304,7 +305,7 @@ class LiveLocationScreen extends ConsumerWidget {
                   ),
                   if (locState.ownLocation != null) ...[
                     const SizedBox(height: DuodleTheme.l),
-                    const Divider(color: DuodleTheme.line),
+                    Divider(color: DuodleTheme.line),
                     const SizedBox(height: DuodleTheme.s),
                     _CoordinateDetails(
                       location: locState.ownLocation!,
@@ -330,7 +331,7 @@ class LiveLocationScreen extends ConsumerWidget {
               child: locState.partnerLocation == null
                   ? Row(
                       children: [
-                        const CircleAvatar(
+                        CircleAvatar(
                           backgroundColor: DuodleTheme.vanilla,
                           child: Icon(
                             Icons.location_off_outlined,
@@ -423,11 +424,11 @@ class _PartnerLocationContent extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: DuodleTheme.peach,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.place_outlined,
                 size: 20,
                 color: DuodleTheme.primary,
@@ -555,7 +556,7 @@ class _ErrorBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.info_outline_rounded,
                 color: DuodleTheme.error,
                 size: 18,
@@ -621,15 +622,16 @@ class _LegendDot extends StatelessWidget {
 }
 
 class _ScrapbookRadarPainter extends CustomPainter {
-  const _ScrapbookRadarPainter({
+  _ScrapbookRadarPainter({
     required this.ownLocation,
     required this.partnerLocation,
     required this.distanceMeters,
-  });
+  }) : dark = AppColors.isDark;
 
   final LiveLocation? ownLocation;
   final LiveLocation? partnerLocation;
   final double? distanceMeters;
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -710,7 +712,7 @@ class _ScrapbookRadarPainter extends CustomPainter {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: DuodleTheme.fontBody,
           fontWeight: FontWeight.w700,
           fontSize: 12,
@@ -727,6 +729,7 @@ class _ScrapbookRadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ScrapbookRadarPainter oldDelegate) =>
+      oldDelegate.dark != dark ||
       oldDelegate.ownLocation != ownLocation ||
       oldDelegate.partnerLocation != partnerLocation ||
       oldDelegate.distanceMeters != distanceMeters;

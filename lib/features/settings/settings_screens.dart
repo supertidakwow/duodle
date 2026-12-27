@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../app/theme/theme_mode_provider.dart';
 import '../../shared/widgets/notice_strip.dart';
 import '../../core/config/feature_flags.dart';
 import '../../core/data/errors.dart';
@@ -54,7 +55,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         leading: IconButton(
           tooltip: 'Kembali',
           onPressed: () => popOrGo(context, session.isPaired ? '/us' : '/pairing'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Pengaturan & privasi'),
       ),
@@ -89,6 +90,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   }
                 },
               ),
+            const StationeryLabel('Tampilan'),
+            const _ThemeModeCard(),
             const StationeryLabel('Notifikasi'),
             SettingsCardTile(
               icon: Icons.notifications_outlined,
@@ -267,6 +270,91 @@ Widget _touchToggle({required bool value, ValueChanged<bool>? onChanged}) {
   );
 }
 
+class _ThemeModeCard extends ConsumerWidget {
+  const _ThemeModeCard();
+
+  static const _options = <(ThemeMode, String, IconData)>[
+    (ThemeMode.system, 'Sistem', Icons.brightness_auto_outlined),
+    (ThemeMode.light, 'Terang', Icons.light_mode_outlined),
+    (ThemeMode.dark, 'Gelap', Icons.dark_mode_outlined),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final active = ref.watch(themeModeProvider);
+    return Container(
+      padding: const EdgeInsets.all(DuodleTheme.xs),
+      decoration: BoxDecoration(
+        color: DuodleTheme.surface,
+        borderRadius: BorderRadius.circular(DuodleTheme.inputRadius),
+        border: Border.all(color: DuodleTheme.line),
+      ),
+      child: Row(
+        children: [
+          for (final (mode, label, icon) in _options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: active == mode,
+                label: 'Tema $label',
+                child: InkWell(
+                  onTap: () =>
+                      ref.read(themeModeProvider.notifier).setMode(mode),
+                  borderRadius: BorderRadius.circular(DuodleTheme.chipRadius),
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minHeight: DuodleTheme.minTouchTarget,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: DuodleTheme.xs,
+                      vertical: DuodleTheme.s,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active == mode
+                          ? DuodleTheme.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(
+                        DuodleTheme.chipRadius,
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            icon,
+                            size: 16,
+                            color: active == mode
+                                ? DuodleTheme.onPrimary
+                                : DuodleTheme.inkMuted,
+                          ),
+                          const SizedBox(width: DuodleTheme.xs),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: DuodleTheme.fontBody,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: active == mode
+                                  ? DuodleTheme.onPrimary
+                                  : DuodleTheme.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// DS-08 danger zone: error-toned outlined card, two exits.
 class _DangerZone extends ConsumerWidget {
   const _DangerZone();
@@ -347,8 +435,8 @@ class _DangerZone extends ConsumerWidget {
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: DuodleTheme.ink,
-              foregroundColor: DuodleTheme.onPrimary,
+              backgroundColor: DuodleTheme.inverseSurface,
+              foregroundColor: DuodleTheme.onInverseSurface,
             ),
             child: const Text('Ya, akhiri'),
           ),
@@ -535,7 +623,7 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
         leading: IconButton(
           tooltip: 'Kembali',
           onPressed: () => popOrGo(context, '/settings'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Penyimpanan foto'),
       ),

@@ -221,7 +221,7 @@ class LetterTile extends StatelessWidget {
                                 DuodleTheme.chipRadius,
                               ),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Baru',
                               style: TextStyle(
                                 color: DuodleTheme.onPrimary,
@@ -339,7 +339,7 @@ class LetterDetailScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.mail_outline_rounded,
                   size: 48,
                   color: DuodleTheme.peach,
@@ -406,7 +406,7 @@ class LetterDetailScreen extends ConsumerWidget {
                   IconButton(
                     tooltip: 'Kembali',
                     onPressed: () => popOrGo(context, '/letters'),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back_rounded,
                       size: 22,
                       color: DuodleTheme.ink,
@@ -437,14 +437,14 @@ class LetterDetailScreen extends ConsumerWidget {
                   if (isMine)
                     PopupMenuButton<String>(
                       tooltip: 'Opsi surat',
-                      icon: const Icon(Icons.more_vert, color: DuodleTheme.ink),
+                      icon: Icon(Icons.more_vert, color: DuodleTheme.ink),
                       color: DuodleTheme.surface,
                       onSelected: (value) {
                         if (value == 'delete') {
                           _confirmDelete(context, ref, letter.id);
                         }
                       },
-                      itemBuilder: (context) => const [
+                      itemBuilder: (context) => [
                         PopupMenuItem<String>(
                           value: 'delete',
                           child: Row(
@@ -454,8 +454,8 @@ class LetterDetailScreen extends ConsumerWidget {
                                 size: 20,
                                 color: DuodleTheme.error,
                               ),
-                              SizedBox(width: DuodleTheme.s),
-                              Text('Hapus surat'),
+                              const SizedBox(width: DuodleTheme.s),
+                              const Text('Hapus surat'),
                             ],
                           ),
                         ),
@@ -665,7 +665,7 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
                       tooltip: 'Kembali',
                       onPressed: () =>
                           popOrGo(context, widget.fallback ?? '/letters'),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_rounded,
                         size: 22,
                         color: DuodleTheme.ink,
@@ -806,7 +806,7 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline,
                         size: 16,
                         color: DuodleTheme.error,
@@ -843,7 +843,7 @@ class _ComposeLetterScreenState extends ConsumerState<ComposeLetterScreen> {
                     textStyle: DuodleTheme.button,
                   ),
                   child: _sending
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(

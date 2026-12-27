@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 
 class Notebook extends StatelessWidget {
@@ -15,6 +16,9 @@ class Notebook extends StatelessWidget {
 }
 
 class _NotebookPainter extends CustomPainter {
+  _NotebookPainter() : dark = AppColors.isDark;
+  final bool dark;
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 240, size.height / 180);
@@ -77,5 +81,5 @@ class _NotebookPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_NotebookPainter oldDelegate) => false;
+  bool shouldRepaint(_NotebookPainter oldDelegate) => oldDelegate.dark != dark;
 }

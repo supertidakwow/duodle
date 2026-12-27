@@ -30,7 +30,7 @@ class GameEntry {
   final String tag;
 }
 
-const List<GameEntry> duodleGames = [
+List<GameEntry> get duodleGames => [
   GameEntry(
     id: 'tebak-coretan',
     title: 'Tebak Coretan',
@@ -81,7 +81,7 @@ class GamesHubScreen extends ConsumerWidget {
         leading: IconButton(
           tooltip: 'Kembali',
           onPressed: () => popOrGo(context, '/us'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Buku Main'),
       ),
@@ -185,8 +185,8 @@ class _GameCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: DuodleTheme.xs),
-          const Padding(
-            padding: EdgeInsets.only(top: DuodleTheme.s),
+          Padding(
+            padding: const EdgeInsets.only(top: DuodleTheme.s),
             child: Icon(Icons.chevron_right, color: DuodleTheme.muted),
           ),
         ],

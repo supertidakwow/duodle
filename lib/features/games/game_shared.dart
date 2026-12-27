@@ -71,7 +71,7 @@ class UnpairedGameScaffold extends StatelessWidget {
         leading: IconButton(
           tooltip: 'Kembali',
           onPressed: () => popOrGo(context, '/us'),
-          icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
+          icon: Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: Text(title),
       ),
@@ -127,7 +127,7 @@ class PassPhoneCurtain extends StatelessWidget {
           Container(
             width: 56,
             height: 56,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: DuodleTheme.surface,
               shape: BoxShape.circle,
             ),
@@ -157,7 +157,7 @@ class PassPhoneCurtain extends StatelessWidget {
   }
 }
 
-const _gameInks = <(String, Color)>[
+List<(String, Color)> get _gameInks => <(String, Color)>[
   ('Tinta', DuodleTheme.ink),
   ('Terakota', DuodleTheme.primary),
   ('Zaitun', DuodleTheme.leafDark),
@@ -311,7 +311,7 @@ class _DoodlePadState extends State<DoodlePad> {
                               ),
                             ),
                             child: _color == color
-                                ? const Icon(
+                                ? Icon(
                                     Icons.check,
                                     size: 16,
                                     color: DuodleTheme.onPrimary,
@@ -333,14 +333,14 @@ class _DoodlePadState extends State<DoodlePad> {
                     onPressed: (widget.locked || widget.strokes.isEmpty)
                         ? null
                         : _undo,
-                    icon: const Icon(Icons.undo_rounded, color: DuodleTheme.ink),
+                    icon: Icon(Icons.undo_rounded, color: DuodleTheme.ink),
                   ),
                   IconButton(
                     tooltip: 'Bersihkan',
                     onPressed: (widget.locked || widget.strokes.isEmpty)
                         ? null
                         : _clear,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline,
                       color: DuodleTheme.ink,
                     ),

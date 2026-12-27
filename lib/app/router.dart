@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/config/feature_flags.dart';
+import '../core/diagnostics/error_reporter.dart';
 import '../core/notifications/push_service.dart';
 import '../core/session/session_controller.dart';
+import 'theme/app_motion.dart';
 import 'theme/app_theme.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
@@ -39,23 +41,101 @@ class BootstrapScreen extends ConsumerStatefulWidget {
   ConsumerState<BootstrapScreen> createState() => _BootstrapScreenState();
 }
 
-class _BootstrapScreenState extends ConsumerState<BootstrapScreen> {
+class _BootstrapScreenState extends ConsumerState<BootstrapScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  late final Animation<double> _iconScale = Tween<double>(
+    begin: 0.72,
+    end: 1.0,
+  ).animate(
+    CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.60, curve: Curves.easeOutBack),
+    ),
+  );
+  late final Animation<double> _iconTilt = Tween<double>(
+    begin: -0.06,
+    end: 0.0,
+  ).animate(
+    CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.60, curve: Curves.easeOutCubic),
+    ),
+  );
+  late final Animation<double> _iconFade = Tween<double>(
+    begin: 0.0,
+    end: 1.0,
+  ).animate(
+    CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.45, curve: Curves.easeOut),
+    ),
+  );
+  late final Animation<double> _textFade = Tween<double>(
+    begin: 0.0,
+    end: 1.0,
+  ).animate(
+    CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.30, 0.85, curve: Curves.easeOut),
+    ),
+  );
+  late final Animation<Offset> _textSlide = Tween<Offset>(
+    begin: const Offset(0, 0.25),
+    end: Offset.zero,
+  ).animate(
+    CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.30, 0.85, curve: Curves.easeOutCubic),
+    ),
+  );
+
+  bool _started = false;
+  bool _animDone = false;
   bool _failed = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _controller.duration = AppMotion.adapt(
+      context,
+      const Duration(milliseconds: 900),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _resolve());
   }
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _playIntro() async {
+    if (_controller.duration == Duration.zero) {
+      _controller.value = 1.0;
+    } else {
+      await _controller.forward(from: 0);
+    }
+    if (mounted) setState(() => _animDone = true);
+  }
+
   Future<void> _resolve() async {
+    final introFuture = _animDone ? Future<void>.value() : _playIntro();
     try {
       await ref.read(sessionProvider.notifier).bootstrap();
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('bootstrap.resolve', e, st);
+      await introFuture;
       // NAV-01: a network error is not a logout; offer a retry instead.
       if (mounted) setState(() => _failed = true);
       return;
     }
+    await introFuture;
     if (!mounted) return;
     final session = ref.read(sessionProvider);
     final pending = PushService.instance.consumePendingRoute();
@@ -72,24 +152,87 @@ class _BootstrapScreenState extends ConsumerState<BootstrapScreen> {
       child: Scaffold(
         backgroundColor: DuodleTheme.background,
         body: Center(
-          child: _failed
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Koneksi gagal.'),
-                    const SizedBox(height: DuodleTheme.m),
-                    FilledButton(
-                      onPressed: () {
-                        setState(() => _failed = false);
-                        _resolve();
-                      },
-                      child: const Text('Coba lagi'),
+          child: Padding(
+            padding: const EdgeInsets.all(DuodleTheme.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, child) => Opacity(
+                    opacity: _iconFade.value,
+                    child: Transform.rotate(
+                      angle: _iconTilt.value,
+                      child: Transform.scale(
+                        scale: _iconScale.value,
+                        child: child,
+                      ),
                     ),
-                  ],
-                )
-              : const CircularProgressIndicator(
-                  color: DuodleTheme.primary,
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 156,
+                        height: 156,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: DuodleTheme.primary.withValues(alpha: 0.14),
+                        ),
+                      ),
+                      Image.asset(
+                        'assets/logo-duodle.png',
+                        width: 132,
+                        height: 132,
+                        fit: BoxFit.contain,
+                        semanticLabel: 'Logo Duodle',
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(height: DuodleTheme.m),
+                FadeTransition(
+                  opacity: _textFade,
+                  child: SlideTransition(
+                    position: _textSlide,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Duodle', style: DuodleTheme.display1),
+                        const SizedBox(height: DuodleTheme.xs),
+                        Text(
+                          'Ruang kecil untuk berdua',
+                          style: DuodleTheme.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_failed) ...[
+                  const SizedBox(height: DuodleTheme.xl),
+                  const Text('Koneksi gagal.'),
+                  const SizedBox(height: DuodleTheme.m),
+                  FilledButton(
+                    onPressed: () {
+                      setState(() => _failed = false);
+                      _resolve();
+                    },
+                    child: const Text('Coba lagi'),
+                  ),
+                ] else if (_animDone) ...[
+                  const SizedBox(height: DuodleTheme.xl),
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: DuodleTheme.primary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -170,7 +313,8 @@ GoRouter buildRouter(Ref ref) {
       // SC-03V: shown after signup when email verification is enabled.
       GoRoute(
         path: '/auth/verify',
-        builder: (context, state) => const VerifyEmailScreen(),
+        builder: (context, state) =>
+            VerifyEmailScreen(email: state.uri.queryParameters['email']),
       ),
       GoRoute(
         path: '/auth/forgot',

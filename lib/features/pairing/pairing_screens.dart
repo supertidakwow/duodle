@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
 import '../../shared/widgets/notice_strip.dart';
 import '../../core/data/errors.dart';
+import '../../core/diagnostics/error_reporter.dart';
 import '../../core/session/session_controller.dart';
 import '../../shared/nav.dart';
 import '../../shared/widgets/doodle_button.dart';
@@ -67,7 +68,7 @@ class _PairingScreenState extends State<PairingScreen> {
                   IconButton(
                     tooltip: 'Profil',
                     onPressed: () => context.push('/profile'),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.person_outline,
                       color: DuodleTheme.ink,
                     ),
@@ -75,7 +76,7 @@ class _PairingScreenState extends State<PairingScreen> {
                   IconButton(
                     tooltip: 'Pengaturan & privasi',
                     onPressed: () => context.push('/settings'),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.settings_outlined,
                       color: DuodleTheme.ink,
                     ),
@@ -230,11 +231,14 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
     });
     try {
       await ref.read(sessionProvider.notifier).createInvite();
+      ErrorReporter.trackEvent('pairing_create_ok');
       if (!mounted) return;
       _startTimers();
     } on PairingException catch (e) {
+      ErrorReporter.trackEvent('pairing_create_rejected', {'code': e.code});
       if (mounted) setState(() => _error = _pairingMessage(e));
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('pairing.create', e, st);
       // NAV-01: a network failure is not a logout — retry in place.
       if (mounted) {
         setState(() => _error = 'Belum bisa membuat kode. Coba lagi.');
@@ -252,7 +256,8 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
     if (session.pendingInvite == null || session.isPaired) return;
     try {
       await ref.read(sessionProvider.notifier).refreshCouple();
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('pairing.poll', e, st);
       return; // transient: the next tick retries, no spinner, no logout.
     }
     if (!mounted) return;
@@ -274,7 +279,8 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
       _stopTimers();
       // SC-07: "cancel/revoke → SC-06".
       context.go('/pairing');
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('pairing.cancel', e, st);
       if (mounted) {
         setState(() => _error = 'Belum bisa membatalkan kode. Coba lagi.');
       }
@@ -418,7 +424,7 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
       variant: PaperCardVariant.note,
       child: Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: 20,
             height: 20,
             child: CircularProgressIndicator(
@@ -442,7 +448,7 @@ class _CreateInviteScreenState extends ConsumerState<CreateInviteScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.error_outline,
+              Icon(Icons.error_outline,
                   size: 20, color: DuodleTheme.error),
               const SizedBox(width: DuodleTheme.s),
               Expanded(
@@ -533,13 +539,15 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
         '/pairing/confirm?from=${Uri.encodeComponent(preview.inviterName)}',
       );
     } on PairingException catch (e) {
+      ErrorReporter.trackEvent('pairing_preview_rejected', {'code': e.code});
       if (mounted) {
         setState(() {
           _error = _pairingMessage(e);
           _expired = e.code == 'PAIRING_EXPIRED';
         });
       }
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('pairing.preview', e, st);
       if (mounted) {
         setState(() => _error = 'Belum bisa memeriksa kode. Coba lagi.');
       }
@@ -598,7 +606,7 @@ class _EnterCodeScreenState extends ConsumerState<EnterCodeScreen> {
                       ? 'Minta kode baru ke pasanganmu.'
                       : '6 karakter, huruf dan angka.',
                   helperStyle: _expired
-                      ? const TextStyle(color: DuodleTheme.warning)
+                      ? TextStyle(color: DuodleTheme.warning)
                       : null,
                   counter: const SizedBox.shrink(),
                 ),
@@ -670,13 +678,16 @@ class _PairingConfirmScreenState extends ConsumerState<PairingConfirmScreen> {
     });
     try {
       await ref.read(sessionProvider.notifier).acceptPairing(code);
+      ErrorReporter.trackEvent('pairing_accept_ok');
       if (!mounted) return;
       ref.read(enteredCodeProvider.notifier).state = null;
       // NAV-01: the guard sends the now-active couple to Beranda.
       context.go('/');
     } on PairingException catch (e) {
+      ErrorReporter.trackEvent('pairing_accept_rejected', {'code': e.code});
       if (mounted) setState(() => _error = _pairingMessage(e));
-    } catch (_) {
+    } catch (e, st) {
+      ErrorReporter.recordError('pairing.accept', e, st);
       if (mounted) {
         setState(() => _error = 'Belum bisa menerima undangan. Coba lagi.');
       }
@@ -773,7 +784,7 @@ class _PairingConfirmScreenState extends ConsumerState<PairingConfirmScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.lock_outline,
+                  Icon(Icons.lock_outline,
                       size: 14, color: DuodleTheme.inkMuted),
                   const SizedBox(width: DuodleTheme.xs),
                   Text(
@@ -850,7 +861,7 @@ class _ErrorLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.error_outline, size: 20, color: DuodleTheme.error),
+        Icon(Icons.error_outline, size: 20, color: DuodleTheme.error),
         const SizedBox(width: DuodleTheme.s),
         Expanded(
           child: Text(
