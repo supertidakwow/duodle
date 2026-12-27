@@ -6,8 +6,12 @@ import 'package:duodle/core/notifications/push_service.dart';
 import 'package:duodle/core/session/session_controller.dart';
 import 'package:duodle/features/location/live_location_screen.dart';
 import 'package:duodle/features/onboarding/onboarding_screen.dart';
+import 'package:duodle/features/pairing/pairing_screens.dart';
+import 'package:duodle/features/settings/settings_screens.dart';
+import 'package:duodle/features/us/us_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/mock_backend.dart';
@@ -217,5 +221,88 @@ void main() {
         isA<StateError>(),
       );
     });
+  });
+
+  group('Unpaired Profile and Settings access', () {
+    testWidgets(
+      'PairingScreen exposes Profil & Pengaturan and hides Akhiri ruang',
+      (tester) async {
+        final backend = MockBackend();
+        late UserProfile user;
+        await tester.runAsync(() async {
+          user = await backend.register(
+            email: 'unpaired-settings@duodle.test',
+            password: 'password123',
+            displayName: 'Nadia',
+          );
+        });
+
+        final router = GoRouter(
+          initialLocation: '/pairing',
+          routes: [
+            GoRoute(
+              path: '/pairing',
+              builder: (_, _) => const PairingScreen(),
+            ),
+            GoRoute(
+              path: '/settings',
+              builder: (_, _) => const SettingsScreen(),
+            ),
+            GoRoute(
+              path: '/us',
+              builder: (_, _) => const UsScreen(),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              backendProvider.overrideWithValue(backend),
+              sessionProvider.overrideWith(
+                (ref) => _PreloadedSession(
+                  backend,
+                  ref.read(sessionRefreshProvider),
+                  SessionState(user: user, phase: SessionPhase.authenticated),
+                ),
+              ),
+            ],
+            child: MaterialApp.router(
+              locale: const Locale('id'),
+              supportedLocales: const [Locale('id')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byTooltip('Profil'), findsOneWidget);
+        expect(find.byTooltip('Pengaturan & privasi'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Pengaturan & privasi'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byType(SettingsScreen), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Hapus akun'),
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.text('Hapus akun'), findsOneWidget);
+        expect(find.text('Akhiri ruang'), findsNothing);
+
+        router.go('/us');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.text('Ajak pasangan'), findsOneWidget);
+        expect(find.text('Profil'), findsOneWidget);
+        expect(find.text('Pengaturan & privasi'), findsOneWidget);
+      },
+    );
   });
 }

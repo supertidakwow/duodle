@@ -51,7 +51,7 @@ class _PairingScreenState extends State<PairingScreen> {
               padding: const EdgeInsets.fromLTRB(
                 DuodleTheme.pageMargin,
                 DuodleTheme.s,
-                DuodleTheme.pageMargin,
+                DuodleTheme.s,
                 0,
               ),
               child: Row(
@@ -60,6 +60,24 @@ class _PairingScreenState extends State<PairingScreen> {
                     child: Text(
                       inviteTab ? 'Ajak pasanganmu' : 'Masukkan kode',
                       style: DuodleTheme.h1.copyWith(fontSize: 24),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Profil',
+                    onPressed: () => context.push('/profile'),
+                    icon: const Icon(
+                      Icons.person_outline,
+                      color: DuodleTheme.ink,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Pengaturan & privasi',
+                    onPressed: () => context.push('/settings'),
+                    icon: const Icon(
+                      Icons.settings_outlined,
+                      color: DuodleTheme.ink,
                     ),
                   ),
                 ],

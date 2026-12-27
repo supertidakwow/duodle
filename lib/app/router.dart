@@ -187,11 +187,11 @@ GoRouter buildRouter(Ref ref) {
       ),
       GoRoute(
         path: '/pairing/invite',
-        builder: (context, state) => const CreateInviteScreen(),
+        builder: (context, state) => const PairingScreen(initialTab: 0),
       ),
       GoRoute(
         path: '/pairing/join',
-        builder: (context, state) => const EnterCodeScreen(),
+        builder: (context, state) => const PairingScreen(initialTab: 1),
       ),
       GoRoute(
         path: '/pairing/confirm',

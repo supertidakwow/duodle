@@ -96,7 +96,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _back() async {
     if (!await _guardExit()) return;
     if (!mounted) return;
-    popOrGo(context, '/us');
+    popOrGo(context, ref.read(sessionProvider).isPaired ? '/us' : '/pairing');
   }
 
   Future<void> _changePassword() async {

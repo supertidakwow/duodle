@@ -53,7 +53,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         backgroundColor: DuodleTheme.background,
         leading: IconButton(
           tooltip: 'Kembali',
-          onPressed: () => popOrGo(context, '/us'),
+          onPressed: () => popOrGo(context, session.isPaired ? '/us' : '/pairing'),
           icon: const Icon(Icons.arrow_back, color: DuodleTheme.ink),
         ),
         title: const Text('Pengaturan & privasi'),
@@ -273,6 +273,7 @@ class _DangerZone extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final paired = ref.watch(sessionProvider).isPaired;
     return Container(
       padding: const EdgeInsets.all(DuodleTheme.l),
       decoration: BoxDecoration(
@@ -289,29 +290,39 @@ class _DangerZone extends ConsumerWidget {
           ),
           const SizedBox(height: DuodleTheme.s),
           Text(
-            'Mengakhiri ruang bersama akan mencabut akses kedua akun ke '
-            'semua konten bersama. Tindakan ini tidak bisa dibatalkan.',
+            paired
+                ? 'Mengakhiri ruang bersama akan mencabut akses kedua akun ke '
+                    'semua konten bersama. Tindakan ini tidak bisa dibatalkan.'
+                : 'Menghapus akun akan menghapus seluruh datamu secara '
+                    'permanen. Tindakan ini tidak bisa dibatalkan.',
             style: DuodleTheme.body.copyWith(color: DuodleTheme.inkMuted),
           ),
           const SizedBox(height: DuodleTheme.l),
-          Row(
-            children: [
-              Expanded(
-                child: DoodleButton(
-                  label: 'Akhiri ruang',
-                  variant: DoodleButtonVariant.secondary,
-                  onPressed: () => _confirmUnpair(context, ref),
+          if (paired)
+            Row(
+              children: [
+                Expanded(
+                  child: DoodleButton(
+                    label: 'Akhiri ruang',
+                    variant: DoodleButtonVariant.secondary,
+                    onPressed: () => _confirmUnpair(context, ref),
+                  ),
                 ),
-              ),
-              const SizedBox(width: DuodleTheme.m),
-              Expanded(
-                child: DoodleButton(
-                  label: 'Hapus akun',
-                  onPressed: () => _confirmDelete(context, ref),
+                const SizedBox(width: DuodleTheme.m),
+                Expanded(
+                  child: DoodleButton(
+                    label: 'Hapus akun',
+                    onPressed: () => _confirmDelete(context, ref),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            )
+          else
+            DoodleButton(
+              label: 'Hapus akun',
+              expanded: true,
+              onPressed: () => _confirmDelete(context, ref),
+            ),
         ],
       ),
     );

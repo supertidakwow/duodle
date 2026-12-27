@@ -7,7 +7,9 @@ import '../../app/theme/app_theme.dart';
 import '../../core/data/models.dart';
 import '../../core/location/live_location_controller.dart';
 import '../../core/session/session_controller.dart';
+import '../../shared/widgets/doodle_button.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/paper_card.dart';
 import '../../shared/widgets/settings_card_tile.dart';
 import 'bucket_provider.dart';
 import 'us_cover_card.dart';
@@ -22,8 +24,8 @@ class UsScreen extends ConsumerWidget {
     final user = session.user;
     final couple = session.couple;
 
-    if (user == null || couple == null || !session.isPaired) {
-      // The guard sends unpaired sessions to /pairing; this is the defensive
+    if (user == null) {
+      // The guard sends unauthenticated sessions to /onboarding; defensive fallback.
       return Scaffold(
         backgroundColor: DuodleTheme.background,
         body: EmptyState(
@@ -32,6 +34,70 @@ class UsScreen extends ConsumerWidget {
           message: 'Ajak pasanganmu masuk ke ruang bersama untuk mulai.',
           ctaLabel: 'Ajak pasangan',
           onCta: () => context.go('/pairing'),
+        ),
+      );
+    }
+
+    if (couple == null || !session.isPaired) {
+      return Scaffold(
+        backgroundColor: DuodleTheme.background,
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              DuodleTheme.pageMargin,
+              DuodleTheme.l,
+              DuodleTheme.pageMargin,
+              104,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Kita', style: DuodleTheme.h1),
+                const SizedBox(height: DuodleTheme.l),
+                PaperCard(
+                  variant: PaperCardVariant.note,
+                  padding: const EdgeInsets.all(DuodleTheme.l),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Ruang kalian belum aktif', style: DuodleTheme.title),
+                      const SizedBox(height: DuodleTheme.xs),
+                      Text(
+                        'Ajak pasanganmu masuk ke ruang bersama untuk mulai.',
+                        style: DuodleTheme.body.copyWith(
+                          color: DuodleTheme.muted,
+                        ),
+                      ),
+                      const SizedBox(height: DuodleTheme.m),
+                      DoodleButton(
+                        label: 'Ajak pasangan',
+                        expanded: true,
+                        onPressed: () => context.go('/pairing'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: DuodleTheme.xl),
+                Text('AKUN', style: DuodleTheme.sectionLabel),
+                const SizedBox(height: DuodleTheme.s),
+                SettingsCardTile(
+                  icon: Icons.person_outline,
+                  title: 'Profil',
+                  subtitle: 'Ubah nama, kata sandi, atau keluar',
+                  trailing: const TileChevron(),
+                  onTap: () => context.push('/profile'),
+                ),
+                SettingsCardTile(
+                  icon: Icons.settings_outlined,
+                  title: 'Pengaturan & privasi',
+                  subtitle: 'Notifikasi, privasi & hapus akun',
+                  trailing: const TileChevron(),
+                  onTap: () => context.push('/settings'),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
